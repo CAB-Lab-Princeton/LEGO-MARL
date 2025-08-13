@@ -157,7 +157,6 @@ class MPERunner_shared_GNN_v3(Runner_v3):
             eval_action = self.trainer.policy.act(np.concatenate(eval_obs),
                                                 np.concatenate(eval_rnn_states),
                                                 np.concatenate(eval_masks),
-                                                self.trainer.graph_encoder,
                                                 deterministic=True)
             eval_actions = np.array(np.split(_t2n(eval_action), self.n_eval_rollout_threads))
             # eval_rnn_states = np.array(np.split(_t2n(eval_rnn_states), self.n_eval_rollout_threads))
@@ -176,7 +175,7 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                 eval_actions_env = eval_actions
             else:
                 raise NotImplementedError
-
+            print(eval_actions_env)
             # Obser reward and next obs
             eval_obs, eval_rewards, eval_dones, eval_infos = self.eval_envs.step(eval_actions_env)
             eval_episode_rewards.append(eval_rewards)
@@ -195,10 +194,11 @@ class MPERunner_shared_GNN_v3(Runner_v3):
     @torch.no_grad()
     def render(self):
         """Visualize the env."""
+        assert  self.n_rollout_threads == 1, "Kevin: we only support for the single roll_out visualization"
         envs = self.envs
         
         all_frames = []
-        for episode in range(self.all_args.render_episodes):
+        for episode in range(self.all_args.render_episodes):   # number of the trails 
             obs = envs.reset()
             if self.all_args.save_gifs:
                 image = envs.render('rgb_array')[0][0]
@@ -215,12 +215,11 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                 calc_start = time.time()
 
                 self.trainer.prep_rollout()
-                action, rnn_states = self.trainer.policy.act(np.concatenate(obs),
+                action = self.trainer.policy.act(np.concatenate(obs),
                                                     np.concatenate(rnn_states),
                                                     np.concatenate(masks),
                                                     deterministic=True)
                 actions = np.array(np.split(_t2n(action), self.n_rollout_threads))
-                rnn_states = np.array(np.split(_t2n(rnn_states), self.n_rollout_threads))
 
                 if envs.action_space[0].__class__.__name__ == 'MultiDiscrete':
                     for i in range(envs.action_space[0].shape):
@@ -238,12 +237,9 @@ class MPERunner_shared_GNN_v3(Runner_v3):
 
                 # Obser reward and next obs
                 obs, rewards, dones, infos = envs.step(actions_env)
+
                 episode_rewards.append(rewards)
-
-                rnn_states[dones == True] = np.zeros(((dones == True).sum(), self.recurrent_N, self.hidden_size), dtype=np.float32)
-                masks = np.ones((self.n_rollout_threads, self.num_agents, 1), dtype=np.float32)
-                masks[dones == True] = np.zeros(((dones == True).sum(), 1), dtype=np.float32)
-
+            
                 if self.all_args.save_gifs:
                     image = envs.render('rgb_array')[0][0]
                     all_frames.append(image)
@@ -254,7 +250,10 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                 else:
                     envs.render('human')
 
-            print("(Render) average episode rewards is: " + str(np.mean(np.sum(np.array(episode_rewards), axis=0))))
+            # After the inner loop ends in render()
+            episode_rewards = np.array(episode_rewards)          # shape: (T, 1, num_agents)
+            render_avg_ep_reward = np.mean(np.sum(episode_rewards, axis=0))
+            print(f"(Render) average episode rewards is: {render_avg_ep_reward}")
 
         if self.all_args.save_gifs:
             imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi)
