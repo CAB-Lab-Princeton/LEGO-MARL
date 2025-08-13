@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from tensorboardX import SummaryWriter
 from onpolicy.utils.shared_buffer import SharedReplayBuffer
-
+from onpolicy.utils.shared_buffer_GNN import SharedReplayBuffer_GNN
 def _t2n(x):
     """Convert torch tensor to a numpy array."""
     return x.detach().cpu().numpy()
@@ -108,11 +108,20 @@ class Runner(object):
             self.trainer = TrainAlgo(self.all_args, self.policy, device = self.device)
         
         # buffer
-        self.buffer = SharedReplayBuffer(self.all_args,
-                                        self.num_agents,
-                                        self.envs.observation_space[0],
-                                        share_observation_space,
-                                        self.envs.action_space[0])
+        if self.algorithm_name == "leg-mappo": 
+            self.buffer = SharedReplayBuffer(self.all_args,
+                                                self.num_agents,
+                                                self.envs.observation_space[0],
+                                                share_observation_space,
+                                                self.envs.action_space[0],
+                                                )
+        else:
+            self.buffer = SharedReplayBuffer(self.all_args,
+                                            self.num_agents,
+                                            self.envs.observation_space[0],
+                                            share_observation_space,
+                                            self.envs.action_space[0],
+                                            )
 
     def run(self):
         """Collect training data, perform training updates, and evaluate policy."""
@@ -143,7 +152,7 @@ class Runner(object):
                                                         np.concatenate(self.buffer.rnn_states_critic[-1]),
                                                         np.concatenate(self.buffer.masks[-1]))
         elif self.algorithm_name == "leg-mappo":
-            next_values = self.trainer.policy.get_values(self.buffer.obs[-1],
+            next_values = self.trainer.policy.get_values(np.concatenate(self.buffer.obs[-1]),
                                                         self.trainer.graph_encoder,
                                                         self.buffer.masks[-1])
         else:

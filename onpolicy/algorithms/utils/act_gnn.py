@@ -77,15 +77,10 @@ class ACTLayer(nn.Module):
 
             actions = torch.cat(actions, -1)
             action_log_probs = torch.cat(action_log_probs, -1)
-
         elif self.mujoco_box:
-            R, A, H = x.size()
-            x = x.view(-1, H)
             action_logits = self.action_out(x)
             actions = action_logits.mode() if deterministic else action_logits.sample() 
             action_log_probs = action_logits.log_probs(actions)
-            actions = actions.view(R, A, -1) # [R, A, D]
-            action_log_probs.view(R, A, -1)
         else:
             action_logits = self.action_out(x, available_actions)
             actions = action_logits.mode() if deterministic else action_logits.sample() 

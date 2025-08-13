@@ -8,7 +8,7 @@ import numpy as np
 from pathlib import Path
 import torch
 from onpolicy.config import get_config
-from onpolicy.envs.mpe.MPE_env import MPEEnv, MPEEnv_local
+from onpolicy.envs.mpe.MPE_env import MPEEnv, MPEEnv_local, MPEEnv_local_teamid, MPEEnv_local_hetero
 from onpolicy.envs.env_wrappers import SubprocVecEnv, DummyVecEnv
 
 """Train script for MPEs."""
@@ -18,7 +18,12 @@ def make_train_env(all_args):
         def init_env():
             if all_args.env_name == "MPE":
                 if all_args.local_frame:
-                    env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
+                    if all_args.teamid:
+                        env = MPEEnv_local_teamid(all_args)
+                    elif all_args.hetero:
+                        env = MPEEnv_local_hetero(all_args)
+                    else:
+                        env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
                 else:
                     env = MPEEnv(all_args) 
             else:
@@ -39,7 +44,12 @@ def make_eval_env(all_args):
         def init_env():
             if all_args.env_name == "MPE":
                 if all_args.local_frame:
-                    env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
+                    if all_args.teamid:
+                        env = MPEEnv_local_teamid(all_args)
+                    elif all_args.hetero:
+                        env = MPEEnv_local_hetero(all_args)
+                    else:
+                        env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
                 else:
                     env = MPEEnv(all_args) 
             else:
@@ -163,7 +173,9 @@ def main(args):
     # run experiments
     if all_args.share_policy:
         if all_args.algorithm_name == "leg-mappo":
-            from onpolicy.runner.shared.mpe_runner_shared_GNN import MPERunner_shared_GNN as Runner
+            # from onpolicy.runner.shared.mpe_runner_shared_GNN import MPERunner_shared_GNN as Runner.  # buffer stores the obs, and create the graph from the obs everytime.
+            # from onpolicy.runner.shared.mpe_runner_shared_GNN_v2 import MPERunner_shared_GNN_v2 as Runner # buffer stores the graphs
+            from onpolicy.runner.shared.mpe_runner_shared_GNN_v3 import MPERunner_shared_GNN_v3 as Runner # buffer store the obs, no need to create the graph everytime.
         else:
             from onpolicy.runner.shared.mpe_runner_shared import MPERunner_shared as Runner
         

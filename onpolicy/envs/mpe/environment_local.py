@@ -114,10 +114,10 @@ class MultiAgentEnv_local(MultiAgentEnv):
         # concat final observation
         obs_final = np.concatenate([
             vel_local,
-            lm_local.flatten(),
-            other_local.flatten()
+            other_local.flatten(),
+            lm_local.flatten()
         ], axis=0)
-        
+        # The new observation: [vel_local, other_agent_local, lm_local]
         return obs_final
     
     def step(self, action_n_local):

@@ -394,7 +394,6 @@ class SharedReplayBuffer(object):
                 adv_targ = None
             else:
                 adv_targ = advantages[indices]
-
             yield share_obs_batch, obs_batch, rnn_states_batch, rnn_states_critic_batch, actions_batch,\
                   value_preds_batch, return_batch, masks_batch, active_masks_batch, old_action_log_probs_batch,\
                   adv_targ, available_actions_batch

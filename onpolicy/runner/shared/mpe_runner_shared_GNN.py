@@ -96,34 +96,14 @@ class MPERunner_shared_GNN(Runner):
     @torch.no_grad()
     def collect(self, step):
         self.trainer.prep_rollout()
+        print(self.buffer.obs[step])
         
-        # kevin: we need to smaple the batch from the buffer, and then transfer the observation into the graph
-        # 1) grab the raw buffers at this timestep
-        obs_np    = self.buffer.obs[step]           # (n_rollouts, n_agents, obs_dim)
-        masks_np        = self.buffer.masks[step]               # (n_rollouts, n_agents, 1)
+        value, action, action_log_prob \
+            = self.trainer.policy.get_actions(np.concatenate(self.buffer.share_obs[step]),
+                            np.concatenate(self.buffer.obs[step]),
+                            np.concatenate(self.buffer.masks[step]),
+                            self.trainer.graph_encoder)
 
-        # # 2) build a Batch of graphs
-        # graph = self.trainer.graph_encoder.encode(obs_np)
-        # batch  = Batch.from_data_list(graphs).to(self.device)
-        
-        # 3) flatten the “per‐node” things into [total_nodes, …]
-        #    total_nodes = n_rollouts * n_agents
-        def _to_flat(x_np):
-            x = torch.from_numpy(x_np).float().to(self.device)
-            return x.view(-1, *x.shape[2:])  # collapse first two dims
-        
-        masks = _to_flat(masks_np)           # (total_nodes, 1)
-
-        # 4) call your GNN‐based policy
-        value, action, action_log_prob = \
-            self.trainer.policy.get_actions(
-                obs_np,                # your PyG Batch
-                obs_np,                # centralized obs should be the same to the agent's obs
-                masks,                 # flattened masks
-                self.trainer.graph_encoder
-            )
-
-            
         # [self.envs, agents, dim]
         values = np.array(np.split(_t2n(value), self.n_rollout_threads))
         actions = np.array(np.split(_t2n(action), self.n_rollout_threads))
@@ -176,9 +156,9 @@ class MPERunner_shared_GNN(Runner):
 
         for eval_step in range(self.episode_length):
             self.trainer.prep_rollout()
-            eval_action = self.trainer.policy.act(eval_obs,
+            eval_action = self.trainer.policy.act(np.concatenate(eval_obs),
                                                 np.concatenate(eval_rnn_states),
-                                                eval_masks,
+                                                np.concatenate(eval_masks),
                                                 self.trainer.graph_encoder,
                                                 deterministic=True)
             eval_actions = np.array(np.split(_t2n(eval_action), self.n_eval_rollout_threads))

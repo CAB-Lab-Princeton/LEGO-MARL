@@ -1,7 +1,8 @@
 import torch
 from onpolicy.algorithms.leg.algorithm.leg_actor_critic import Actor, Critic
 from onpolicy.utils.util import update_linear_schedule
-from torch_geometric.data import Data
+from torch_geometric.data import Batch
+from onpolicy.algorithms.utils.util import check
 
 class LEG_MAPPOPolicy:
     """
@@ -35,6 +36,8 @@ class LEG_MAPPOPolicy:
                                                  lr=self.critic_lr,
                                                  eps=self.opti_eps,
                                                  weight_decay=self.weight_decay)
+        
+        self.tpdv = dict(dtype=torch.float32, device=device)
 
     def lr_decay(self, episode, episodes):
         """
@@ -70,29 +73,31 @@ class LEG_MAPPOPolicy:
         # assert obs == cent_obs, "The actor and critic should share the same input."
         
         # now we have to transfer the obs into the subgraphs
-        sub_graphs = graph_encoder.encode(obs)
-        
-        actions, action_log_probs = self.actor(sub_graphs,
+        obs = check(obs).to(**self.tpdv)
+        graphs = graph_encoder.encode(obs) # tansfer the obs to graph, outputs a list: [graph_0, graph_1, ...., graph_{N-1}]
+        batch = Batch.from_data_list(graphs)
+        actions, action_log_probs = self.actor(batch,
                                                masks,
                                                available_actions,
                                                deterministic)
-        actions = actions.view(-1,2)
-        action_log_probs = action_log_probs.view(-1,1)
-        values = self.critic(sub_graphs, masks)
+
+        values = self.critic(batch, masks)
     
         return values, actions, action_log_probs
 
-    def get_values(self, cent_obs, graph_encoder, masks):
+    def get_values(self, obs, graph_encoder, masks):
         """
         Get value function predictions.
-        :param cent_obs (np.ndarray): centralized input to the critic.
+        :param obs (np.ndarray): input to the critic.
         :param rnn_states_critic: (np.ndarray) if critic is RNN, RNN states for critic.
         :param masks: (np.ndarray) denotes points at which RNN states should be reset.
 
         :return values: (torch.Tensor) value function predictions.
         """
-        sub_graphs = graph_encoder.encode(cent_obs)
-        values = self.critic(sub_graphs, masks)
+        obs = check(obs).to(**self.tpdv)
+        graphs = graph_encoder.encode(obs)
+        batch = Batch.from_data_list(graphs)
+        values = self.critic(batch, masks)
         return values
 
     def evaluate_actions(self, cent_obs, obs, graph_encoder, rnn_states_actor, rnn_states_critic, action, masks,
@@ -114,16 +119,18 @@ class LEG_MAPPOPolicy:
         :return dist_entropy: (torch.Tensor) action distribution entropy for the given inputs.
         """
         # now we have to transfer the obs into the subgraphs
-        sub_graphs = graph_encoder.encode(obs)
         
-        action_log_probs, dist_entropy = self.actor.evaluate_actions(sub_graphs,
+        obs = check(obs).to(**self.tpdv)
+        graphs = graph_encoder.encode(obs)
+        batch = Batch.from_data_list(graphs)
+        action_log_probs, dist_entropy = self.actor.evaluate_actions(batch,
                                                                      rnn_states_actor,
                                                                      action,
                                                                      masks,
                                                                      available_actions,
                                                                      active_masks)
 
-        values = self.critic(sub_graphs, masks)
+        values = self.critic(batch, masks)
         return values, action_log_probs, dist_entropy
 
     def act(self, obs, rnn_states_actor, masks, graph_encoder, available_actions=None, deterministic=False):
@@ -136,6 +143,9 @@ class LEG_MAPPOPolicy:
                                   (if None, all actions available)
         :param deterministic: (bool) whether the action should be mode of distribution or should be sampled.
         """
-        sub_graphs = graph_encoder.encode(obs)
-        actions, _ = self.actor(sub_graphs, masks, available_actions, deterministic)
+        
+        obs = check(obs).to(**self.tpdv)
+        graphs = graph_encoder.encode(obs)
+        batch = Batch.from_data_list(graphs)
+        actions, _ = self.actor(batch, masks, available_actions, deterministic)
         return actions

@@ -307,12 +307,17 @@ def get_config():
     ################### add by kevin ##################
     ##### general ######
     parser.add_argument("--local_frame", action='store_true', default=False, help="If we use the observation in agent's local frame.")
+    parser.add_argument("--teamid", action='store_true', default=False, help="If we use the observation in agent's local frame with teamid.")
+    
     ##### for GNN layer ######
-    parser.add_argument("--gnn_type", type=str, default="GAT", choices=["GAT","GCN"],help="Choose from: GAT, GCN")
+    parser.add_argument("--gnn_type", type=str, default="Graphomer", choices=["GAT","GCN", "Graphomer"],help="Choose from: GAT, GCN")
     parser.add_argument("--heads", type=int, default=4, help="GAT: number of heads.")
-    parser.add_argument("--dropout", type=float, default=0.2, help="The dropout rate.")
+    parser.add_argument("--dropout", type=float, default=0, help="The dropout rate.")
     parser.add_argument("--pooling", type=str, default='mean', choices=["mean","max","add"], help="Global pooling for critic, choose from: mean, max, add.")
     parser.add_argument("--self_loop", type=bool, default=False, help="If add the self-loop.")
+    parser.add_argument("--hetero", action='store_true', default=False, help="If use heterogeneous GNN.")
+    parser.add_argument("--use_attention", action='store_true', default=False, help="If use attention-mechanism to learn the adjacency matrix.")
+    
     # MAX_CYCLE is equal to episode_length here.
     parser.add_argument("--use_render_during", action='store_true', default=False, help="render during the training.")
     ##### for simple_spread #####

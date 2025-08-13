@@ -2,11 +2,10 @@ import torch
 import torch.nn as nn
 from onpolicy.algorithms.utils.util import init, check
 from onpolicy.algorithms.utils.gnn import GNNBase
-from onpolicy.algorithms.utils.act_gnn import ACTLayer
+from onpolicy.algorithms.utils.act import ACTLayer
 from onpolicy.algorithms.utils.popart import PopArt
 from torch_geometric.nn import global_add_pool, global_mean_pool, global_max_pool
 from onpolicy.utils.util import get_shape_from_obs_space
-
 
 class Actor(nn.Module):
     """
@@ -31,10 +30,24 @@ class Actor(nn.Module):
 
         self.act = ACTLayer(action_space, self.hidden_size, self._use_orthogonal, self._gain, args)
 
+        # pooling
+        if args.pooling == 'mean':
+            self.pool = global_mean_pool
+        elif args.pooling == 'max':
+            self.pool = global_max_pool
+        elif args.pooling == 'add':
+            self.pool = global_add_pool
+        else:
+            raise ValueError(
+                f"Unknown pooling type: {args.pooling!r}. "
+                f"Valid options are: 'mean', 'max', 'add'."
+            )
+        
         self.to(device)
         self.algo = args.algorithm_name
-
-    def forward(self, sub_graphs, masks, available_actions=None, deterministic=False):
+        self.hetero = args.hetero
+        
+    def forward(self, batch_graph, masks, available_actions=None, deterministic=False):
         """
         Compute actions from the given inputs.
         :param obs: (np.ndarray / torch.Tensor) observation inputs into network.
@@ -48,22 +61,24 @@ class Actor(nn.Module):
         :return action_log_probs: (torch.Tensor) log probabilities of taken actions.
         :return rnn_states: (torch.Tensor) updated RNN hidden states.
         """
-        # obs = check(obs).to(**self.tpdv)
         masks = check(masks).to(**self.tpdv)
         
         if available_actions is not None:
             available_actions = check(available_actions).to(**self.tpdv)
 
-        actor_features = []
-        for graph in sub_graphs:
-            actor_features_agent = self.base(graph.x, graph.edge_index, graph.batch)[0::2*self.n_agent, :] 
-            actor_features.append(actor_features_agent)
-        actor_features = torch.stack(actor_features,dim=1)
+        # choice 1: only take the ego agent feature
+        if self.hetero:
+            actor_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
+        else: 
+            actor_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+        # choice 2: take the global pooling
+        # actor_features_agent = self.pool(self.base(batch_graph.x, batch_graph.edge_index, batch_graph.batch), batch_graph.batch)
         
         actions, action_log_probs = self.act(actor_features, available_actions, deterministic)
+        
         return actions, action_log_probs    
 
-    def evaluate_actions(self, sub_graphs, rnn_states, action, masks, available_actions=None, active_masks=None):
+    def evaluate_actions(self, batch_graph, action, masks, available_actions=None, active_masks=None):
         """
         Compute log probability and entropy of given actions.
         :param obs: (torch.Tensor) observation inputs into network.
@@ -86,11 +101,13 @@ class Actor(nn.Module):
         if active_masks is not None:
             active_masks = check(active_masks).to(**self.tpdv)
 
-        actor_features = []
-        for graph in sub_graphs:
-            actor_features_agent = self.base(graph.x, graph.edge_index, graph.batch)[0::2*self.n_agent, :] 
-            actor_features.append(actor_features_agent)
-        actor_features = torch.stack(actor_features,dim=1)
+        # choice 1: only take the ego agent feature
+        if self.hetero:
+            actor_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
+        else: 
+            actor_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+        # choice 2: take the global pooling
+        # actor_features_agent = self.pool(self.base(batch_graph.x, batch_graph.edge_index), batch_graph.batch)
 
         # if self._use_naive_recurrent_policy or self._use_recurrent_policy:
         #     actor_features, rnn_states = self.rnn(actor_features, rnn_states, masks)
@@ -124,7 +141,7 @@ class Critic(nn.Module):
         obs_shape = get_shape_from_obs_space(obs_space)
  
         self.base = GNNBase(args, obs_shape)
-
+        
         def init_(m):
             return init(m, init_method, lambda x: nn.init.constant_(x, 0))
 
@@ -132,10 +149,11 @@ class Critic(nn.Module):
             self.v_out = init_(PopArt(self.hidden_size, 1, device=device))
         else:
             self.v_out = init_(nn.Linear(self.hidden_size, 1))
-
+        
         self.to(device)
+        self.hetero = args.hetero
 
-    def forward(self, sub_graphs, masks):
+    def forward(self, batch_graph, masks):
         """
         Compute actions from the given inputs.
         :param cent_obs: (np.ndarray / torch.Tensor) observation inputs into network.
@@ -146,23 +164,24 @@ class Critic(nn.Module):
         :return rnn_states: (torch.Tensor) updated RNN hidden states.
         """
         # cent_obs = check(cent_obs).to(**self.tpdv)
-        masks = check(masks).to(**self.tpdv) 
+        masks = check(masks).to(**self.tpdv)   # TODO: now the mask doesn't used
         
-        critic_features = []
-        for graph in sub_graphs:
-            critic_features_agent = self.base(graph.x, graph.edge_index, graph.batch)[0::2*self.n_agent, :] 
-            critic_features.append(critic_features_agent)
-        critic_features = torch.stack(critic_features,dim=1)
-        
-        ###### pooling #####
-        if self._pooling == 'add':
-            critic_features = critic_features.sum(dim=1)
-        elif self._pooling == 'mean':
-            critic_features = critic_features.mean(dim=1)
-        elif self._pooling == 'max':
-            critic_features = critic_features.max(dim=1)
+        # choice 1: only take the ego agent feature
+        if self.hetero:
+            critic_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
         else: 
-            raise ValueError(f"Unknown pooling type: {self._pooling}")
-        values = self.v_out(critic_features)  # kevin: it's not a probability model
+            critic_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+        # choice 2: take the global pooling
+        # critic_features = self.pool(self.base(batch_graph.x, batch_graph.edge_index),  batch_graph.batch)
 
+        # ###### pooling #####
+        # critic_features = critic_features.view(-1, self.n_agent, self.base.hidden_size) 
+        # if self._pooling == 'mean':
+        #     critic_features = critic_features.mean(dim=1)
+        # elif self._pooling == 'max':
+        #     critic_features = critic_features.max(dim=1)
+        # elif self._pooling == 'add':
+        #     critic_features = critic_features.sum(dim=1)
+        
+        values = self.v_out(critic_features)  # kevin: it's not a probability model
         return values

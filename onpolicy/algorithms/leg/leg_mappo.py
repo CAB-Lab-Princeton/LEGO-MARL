@@ -55,7 +55,7 @@ class LEG_MAPPO():
             self.graph_encoder = GraphEncoder_spread(args,device=self.device)
         else:
             raise NotImplementedError
-        # kevin
+
         self.algorithm_name = args.algorithm_name
 
     def cal_value_loss(self, values, value_preds_batch, return_batch, active_masks_batch):
@@ -69,13 +69,13 @@ class LEG_MAPPO():
         :return value_loss: (torch.Tensor) value function loss.
         """
         # kevin: since the agent share the same value
-        value_pred_clipped = value_preds_batch[:,0,:] + (values - value_preds_batch[:,0,:]).clamp(-self.clip_param,
+        value_pred_clipped = value_preds_batch + (values - value_preds_batch).clamp(-self.clip_param,
                                                                                         self.clip_param)
         if self._use_popart or self._use_valuenorm:
             # kevin: the reward is shared
-            self.value_normalizer.update(return_batch[:,0,:])
-            error_clipped = self.value_normalizer.normalize(return_batch[:,0,:]) - value_pred_clipped
-            error_original = self.value_normalizer.normalize(return_batch[:,0,:]) - values
+            self.value_normalizer.update(return_batch)
+            error_clipped = self.value_normalizer.normalize(return_batch) - value_pred_clipped
+            error_original = self.value_normalizer.normalize(return_batch) - values
         else:
             error_clipped = return_batch - value_pred_clipped
             error_original = return_batch - values
@@ -213,8 +213,6 @@ class LEG_MAPPO():
                 data_generator = buffer.recurrent_generator(advantages, self.num_mini_batch, self.data_chunk_length)
             elif self._use_naive_recurrent:
                 data_generator = buffer.naive_recurrent_generator(advantages, self.num_mini_batch)
-            elif self.algorithm_name == 'leg-mappo':
-                data_generator = buffer.feed_forward_generator_GNN(advantages, self.num_mini_batch)
             else:
                 data_generator = buffer.feed_forward_generator(advantages, self.num_mini_batch)
 
