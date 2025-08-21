@@ -1,7 +1,7 @@
-from .environment import MultiAgentEnv
+from .environment import MultiAgentEnv, MultiAgentEnv_tag
 from .environment_local import MultiAgentEnv_local
 from .environment_local_teamid import MultiAgentEnv_local_teamid
-from .environment_local_hetero import MultiAgentEnv_local_hetero
+from .environment_local_hetero import MultiAgentEnv_local_hetero, MultiAgentEnv_local_hetero_tag
 from .scenarios import load
 
 
@@ -28,8 +28,13 @@ def MPEEnv(args):
     # create world
     world = scenario.make_world(args)
     # create multiagent environment
-    env = MultiAgentEnv(world, scenario.reset_world,
+    if args.scenario_name == 'simple_tag':
+        env = MultiAgentEnv_tag(world, scenario.reset_world,
                         scenario.reward, scenario.observation, scenario.info, discrete_action=False)
+    else:
+        env = MultiAgentEnv(world, scenario.reset_world,
+                        scenario.reward, scenario.observation, scenario.info, discrete_action=False)
+    
 
     return env
 
@@ -112,7 +117,10 @@ def MPEEnv_local_hetero(args):
     # create world
     world = scenario.make_world(args)
     # create multiagent environment
-    env = MultiAgentEnv_local_hetero(world, scenario.reset_world,
-                        scenario.reward, scenario.observation, scenario.info, discrete_action=False)
-
+    if args.scenario_name == 'simple_spread':
+        env = MultiAgentEnv_local_hetero(world, scenario.reset_world, scenario.reward, scenario.observation, scenario.info, discrete_action=False)
+    elif args.scenario_name == 'simple_tag':
+        env = MultiAgentEnv_local_hetero_tag(world, scenario.reset_world, scenario.reward, scenario.observation, scenario.info, discrete_action=False)
+    else:
+        raise NotImplementedError
     return env

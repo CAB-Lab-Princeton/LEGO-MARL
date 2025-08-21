@@ -30,7 +30,7 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                 
                 # Obser reward and next obs
                 obs, rewards, dones, infos = self.envs.step(actions_env)
-
+                
                 data = obs, rewards, dones, infos, values, actions, action_log_probs, rnn_states, rnn_states_critic
 
                 # insert data into buffer
@@ -175,7 +175,7 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                 eval_actions_env = eval_actions
             else:
                 raise NotImplementedError
-            print(eval_actions_env)
+
             # Obser reward and next obs
             eval_obs, eval_rewards, eval_dones, eval_infos = self.eval_envs.step(eval_actions_env)
             eval_episode_rewards.append(eval_rewards)
@@ -245,8 +245,8 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                     all_frames.append(image)
                     calc_end = time.time()
                     elapsed = calc_end - calc_start
-                    if elapsed < self.all_args.ifi:
-                        time.sleep(self.all_args.ifi - elapsed)
+                    # if elapsed < self.all_args.ifi:
+                        # time.sleep(self.all_args.ifi - elapsed)
                 else:
                     envs.render('human')
 
@@ -256,4 +256,5 @@ class MPERunner_shared_GNN_v3(Runner_v3):
             print(f"(Render) average episode rewards is: {render_avg_ep_reward}")
 
         if self.all_args.save_gifs:
-            imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi)
+            imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi, loop=0)
+        print(len(all_frames))

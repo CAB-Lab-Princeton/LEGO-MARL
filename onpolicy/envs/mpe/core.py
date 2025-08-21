@@ -138,6 +138,8 @@ class World(object):
         self.world_step = 0
         self.num_agents = 0
         self.num_landmarks = 0
+        self.num_good = 0
+        self.num_adversaries = 0
 
     # return all entities in the world
     @property

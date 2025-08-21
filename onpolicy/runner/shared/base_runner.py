@@ -5,6 +5,7 @@ import torch
 from tensorboardX import SummaryWriter
 from onpolicy.utils.shared_buffer import SharedReplayBuffer
 from onpolicy.utils.shared_buffer_GNN import SharedReplayBuffer_GNN
+from onpolicy.utils.shared_buffer_tag import SharedReplayBuffer_tag
 def _t2n(x):
     """Convert torch tensor to a numpy array."""
     return x.detach().cpu().numpy()
@@ -44,6 +45,10 @@ class Runner(object):
         # kevin
         self.use_render_during = self.all_args.use_render_during
         self.use_gifs = self.all_args.save_gifs
+        self.num_good = self.all_args.num_good
+        self.num_adversaries = self.all_args.num_adversaries
+        if self.all_args.scenario_name == 'simple_tag':
+            self.num_agents = self.num_good + self.num_adversaries
         
         # interval
         self.save_interval = self.all_args.save_interval
@@ -116,7 +121,16 @@ class Runner(object):
                                                 self.envs.action_space[0],
                                                 )
         else:
-            self.buffer = SharedReplayBuffer(self.all_args,
+            if self.all_args.scenario_name == 'simple_tag':
+                self.buffer = SharedReplayBuffer_tag(self.all_args,
+                                            self.num_good+self.num_adversaries,
+                                            self.envs.observation_space[0], # adversary
+                                            self.envs.observation_space[-1], # good
+                                            share_observation_space,
+                                            self.envs.action_space[0],
+                                            )
+            else:
+                self.buffer = SharedReplayBuffer(self.all_args,
                                             self.num_agents,
                                             self.envs.observation_space[0],
                                             share_observation_space,

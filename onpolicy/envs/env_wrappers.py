@@ -337,7 +337,6 @@ def shareworker(remote, parent_remote, env_fn_wrapper):
         else:
             raise NotImplementedError
 
-
 class ShareSubprocVecEnv(ShareVecEnv):
     def __init__(self, env_fns, spaces=None):
         """
@@ -700,7 +699,6 @@ class DummyVecEnv(ShareVecEnv):
                 env.render(mode=mode)
         else:
             raise NotImplementedError
-
 
 
 class ShareDummyVecEnv(ShareVecEnv):

@@ -81,15 +81,15 @@ class MPERunner_shared(Runner):
     def warmup(self):
         # reset env
         obs = self.envs.reset()
-
+        print(obs.shape)
         # replay buffer
         if self.use_centralized_V:
             share_obs = obs.reshape(self.n_rollout_threads, -1)
             share_obs = np.expand_dims(share_obs, 1).repeat(self.num_agents, axis=1)
         else:
             share_obs = obs
-        
-        self.buffer.share_obs[0] = share_obs.copy()
+    
+        self.buffer.share_obs[0] = share_obs.copy() 
         self.buffer.obs[0] = obs.copy()
         
     @torch.no_grad()
@@ -253,4 +253,4 @@ class MPERunner_shared(Runner):
             print("(Render) average episode rewards is: " + str(np.mean(np.sum(np.array(episode_rewards), axis=0))))
 
         if self.all_args.save_gifs:
-            imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi)
+            imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi, loop=0)

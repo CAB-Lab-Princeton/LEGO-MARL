@@ -15,10 +15,12 @@ class Actor(nn.Module):
     :param action_space: (gym.Space) action space.
     :param device: (torch.device) specifies the device to run on (cpu/gpu).
     """
-    def __init__(self, args, obs_space, action_space, device=torch.device("cpu")):
+    def __init__(self, args, obs_space, action_space, role=None, device=torch.device("cpu")):
         super(Actor, self).__init__()
         self.hidden_size = args.hidden_size
         self.n_agent = args.num_agents
+        self.n_good = args.num_good
+        self.n_adversary = args.num_adversaries
 
         self._gain = args.gain
         self._use_orthogonal = args.use_orthogonal
@@ -26,7 +28,7 @@ class Actor(nn.Module):
         self.tpdv = dict(dtype=torch.float32, device=device)
 
         obs_shape = get_shape_from_obs_space(obs_space)
-        self.base = GNNBase(args, obs_shape) # get the feature
+        self.base = GNNBase(args, obs_shape, role = role) # get the feature
 
         self.act = ACTLayer(action_space, self.hidden_size, self._use_orthogonal, self._gain, args)
 
@@ -127,7 +129,7 @@ class Critic(nn.Module):
     :param cent_obs_space: (gym.Space) observation space.
     :param device: (torch.device) specifies the device to run on (cpu/gpu).
     """
-    def __init__(self, args, obs_space, device=torch.device("cpu")):
+    def __init__(self, args, obs_space, role=None, device=torch.device("cpu")):
         super(Critic, self).__init__()
         self.hidden_size = args.hidden_size
         self._use_orthogonal = args.use_orthogonal
@@ -140,7 +142,7 @@ class Critic(nn.Module):
 
         obs_shape = get_shape_from_obs_space(obs_space)
  
-        self.base = GNNBase(args, obs_shape)
+        self.base = GNNBase(args, obs_shape, role=role)
         
         def init_(m):
             return init(m, init_method, lambda x: nn.init.constant_(x, 0))

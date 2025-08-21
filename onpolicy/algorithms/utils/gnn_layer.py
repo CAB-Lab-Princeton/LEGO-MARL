@@ -135,7 +135,7 @@ class GraphomerLayer(Module):
         
         adj = torch.ones(B, N, N, dtype=logits.dtype, device=logits.device)
         eye = torch.eye(N, device=logits.device, dtype=adj.dtype).unsqueeze(0)
-        adj = adj * (1.0 - eye)
+        adj = adj * (1.0 - eye)   # it makes the ego-agent feature updated as the nn.Linear.
         
         if N == 1 :
             attn = torch.ones(B, 1, 1, device=logits.device, dtype=logits.dtype)

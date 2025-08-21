@@ -44,7 +44,8 @@ class Runner_v3(object):
         # kevin
         self.use_render_during = self.all_args.use_render_during
         self.use_gifs = self.all_args.save_gifs
-        
+        if self.all_args.scenario_name == 'simple_tag':
+            self.num_agents = self.all_args.num_adversaries + self.all_args.num_good
         # interval
         self.save_interval = self.all_args.save_interval
         self.use_eval = self.all_args.use_eval
@@ -78,8 +79,12 @@ class Runner_v3(object):
             from onpolicy.algorithms.mat.mat_trainer import MATTrainer as TrainAlgo
             from onpolicy.algorithms.mat.algorithm.transformer_policy import TransformerPolicy as Policy
         elif self.algorithm_name == "leg-mappo":  # kevin added our GNN implementation
-            from onpolicy.algorithms.leg.leg_mappo_v3 import LEG_MAPPO_v3 as TrainAlgo
-            from onpolicy.algorithms.leg.algorithm.leg_mappo_Policy_v3 import LEG_MAPPOPolicy_v3 as Policy
+            if self.all_args.scenario_name == 'simple_tag':
+                from onpolicy.algorithms.leg.leg_mappo_v3_comp import LEG_MAPPO_v3_comp as TrainAlgo
+                from onpolicy.algorithms.leg.algorithm.leg_mappo_Policy_v3_comp import LEG_MAPPOPolicy_v3_comp as Policy
+            else:
+                from onpolicy.algorithms.leg.leg_mappo_v3 import LEG_MAPPO_v3 as TrainAlgo
+                from onpolicy.algorithms.leg.algorithm.leg_mappo_Policy_v3 import LEG_MAPPOPolicy_v3 as Policy
         else:
             from onpolicy.algorithms.r_mappo.r_mappo import R_MAPPO as TrainAlgo
             from onpolicy.algorithms.r_mappo.algorithm.rMAPPOPolicy import R_MAPPOPolicy as Policy
@@ -94,7 +99,7 @@ class Runner_v3(object):
         if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
             self.policy = Policy(self.all_args, self.envs.observation_space[0], share_observation_space, self.envs.action_space[0], self.num_agents, device = self.device)
         elif self.algorithm_name == "leg-mappo":  # kevin added our GNN implementation
-            self.policy = Policy(self.all_args, self.envs.observation_space[0], self.envs.observation_space[0], self.envs.action_space[0], device = self.device)  
+            self.policy = Policy(self.all_args, self.envs.observation_space[0], self.envs.observation_space[-1], self.envs.action_space[0], device = self.device)  
         else:
             self.policy = Policy(self.all_args, self.envs.observation_space[0], share_observation_space, self.envs.action_space[0], device = self.device)
 
@@ -174,21 +179,36 @@ class Runner_v3(object):
         if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
             self.policy.save(self.save_dir, episode)
         else:
-            policy_actor = self.trainer.policy.actor
-            torch.save(policy_actor.state_dict(), str(self.save_dir) + "/actor.pt")
-            policy_critic = self.trainer.policy.critic
-            torch.save(policy_critic.state_dict(), str(self.save_dir) + "/critic.pt")
+            policy_actor_good = self.trainer.policy.actor_good
+            torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
+            policy_actor_adversary = self.trainer.policy.actor_adversary
+            torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
+            policy_critic_good = self.trainer.policy.critic_good
+            torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
+            policy_critic_adversary = self.trainer.policy.critic_adversary
+            torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
 
     def restore(self, model_dir):
         """Restore policy's networks from a saved model."""
         if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
             self.policy.restore(model_dir)
         else:
-            policy_actor_state_dict = torch.load(str(self.model_dir) + '/actor.pt')
-            self.policy.actor.load_state_dict(policy_actor_state_dict)
-            if not self.all_args.use_render:
-                policy_critic_state_dict = torch.load(str(self.model_dir) + '/critic.pt')
-                self.policy.critic.load_state_dict(policy_critic_state_dict)
+            if self.all_args.scenario_name == 'simple_tag':
+                policy_actor_state_dict_good = torch.load(str(self.model_dir) + '/actor_good.pt')
+                self.policy.actor_good.load_state_dict(policy_actor_state_dict_good)
+                policy_actor_state_dict_adversary = torch.load(str(self.model_dir) + '/actor_adversary.pt')
+                self.policy.actor_adversary.load_state_dict(policy_actor_state_dict_adversary)
+                if not self.all_args.use_render:
+                    policy_critic_state_dict_good = torch.load(str(self.model_dir) + '/critic_good.pt')
+                    self.policy.critic_good.load_state_dict(policy_critic_state_dict_good)
+                    policy_critic_state_dict_adversary = torch.load(str(self.model_dir) + '/critic_adversary.pt')
+                    self.policy.critic_adversary.load_state_dict(policy_critic_state_dict_adversary)
+            else:
+                policy_actor_state_dict = torch.load(str(self.model_dir) + '/actor.pt')
+                self.policy.actor.load_state_dict(policy_actor_state_dict)
+                if not self.all_args.use_render:
+                    policy_critic_state_dict = torch.load(str(self.model_dir) + '/critic.pt')
+                    self.policy.critic.load_state_dict(policy_critic_state_dict)
 
     def log_train(self, train_infos, total_num_steps):
         """

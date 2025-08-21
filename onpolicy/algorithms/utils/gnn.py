@@ -201,6 +201,7 @@ class GNNBase(nn.Module):
         self,
         args,
         obs_shape: tuple,
+        role: str = None,
         cat_self: bool = True,
         attn_internal: bool = False,
     ):
@@ -215,13 +216,43 @@ class GNNBase(nn.Module):
         self._use_ReLU = args.use_ReLU
         self._use_attention = args.use_attention
         
+        # for simple_spread
+        if args.scenario_name == 'simple_spread':
+            self._n_landmarks = args.num_landmarks
+            self._n_agents = args.num_agents
+        # for simple_tag
+        if args.scenario_name == 'simple_tag':
+            self._n_obstacles = args.num_obstacles
+            self._n_good = args.num_good
+            self._n_adversaries = args.num_adversaries
+            self._n_agents = self._n_good + self._n_adversaries
+
         self._in_dim = 2 # for MPE task
         if args.teamid:
             self._in_dim += 1 
             
         assert not (args.hetero and args.teamid)
         if args.scenario_name == 'simple_spread':
-            self.agent_group = [1,3,2] # [ego_agent,  landmark, other agents]
+            self.agent_group = [1, self._n_landmarks, self._n_agents -1] # [ego_agent,  landmark, other agents]
+        if args.scenario_name == 'simple_tag':
+            if role == 'good':
+                if self._n_good == 1:
+                    if self._n_obstacles == 0:
+                        self.agent_group = [1, self._n_adversaries]
+                    else:
+                        self.agent_group = [1, self._n_obstacles, self._n_adversaries]
+                else:
+                    if self._n_obstacles == 0:
+                        self.agent_group = [1, self._n_adversaries, self._n_good - 1]
+                    else:
+                        self.agent_group = [1, self._n_obstacles, self._n_adversaries, self._n_good - 1, self._n_good-1]
+            elif role == 'adversary':   
+                if self._n_obstacles == 0:
+                    self.agent_group = [1, self._n_good, self._n_adversaries - 1, self._n_good, self._n_good]
+                else:
+                    self.agent_group = [1, self._n_obstacles, self._n_adversaries - 1, self._n_good, self._n_good]
+            else:
+                raise ValueError(f"Unknown role: {role!r}. Valid options are: 'good', 'adversary'.")
             
         if self._use_feature_norm:
             self.feature_norm = nn.LayerNorm(self._in_dim)

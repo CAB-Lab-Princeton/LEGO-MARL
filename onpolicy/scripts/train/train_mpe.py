@@ -175,8 +175,14 @@ def main(args):
         if all_args.algorithm_name == "leg-mappo":
             # from onpolicy.runner.shared.mpe_runner_shared_GNN import MPERunner_shared_GNN as Runner.  # buffer stores the obs, and create the graph from the obs everytime.
             # from onpolicy.runner.shared.mpe_runner_shared_GNN_v2 import MPERunner_shared_GNN_v2 as Runner # buffer stores the graphs
+            # if all_args.scenario_name == 'simple_tag':
+            #     from onpolicy.runner.shared.mpe_runner_shared_GNN_v3_comp import MPERunner_shared_GNN_v3_comp as Runner
+            # else:
             from onpolicy.runner.shared.mpe_runner_shared_GNN_v3 import MPERunner_shared_GNN_v3 as Runner # buffer store the obs, no need to create the graph everytime.
         else:
+            # if all_args.scenario_name == 'simple_tag':
+                # from onpolicy.runner.shared.mpe_runner_shared_tag import MPERunner_shared as Runner
+            # else:
             from onpolicy.runner.shared.mpe_runner_shared import MPERunner_shared as Runner
         
     else:

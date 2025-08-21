@@ -41,6 +41,8 @@ class SharedReplayBuffer_Hetero(object):
         self._use_proper_time_limits = args.use_proper_time_limits
         self.algo = args.algorithm_name
         self.num_agents = num_agents
+        self.num_obstacles = args.num_obstacles # for simple_tag
+        self.num_good = args.num_good # for simple_tag
 
         obs_shape = get_shape_from_obs_space(obs_space)
         share_obs_shape = get_shape_from_obs_space(cent_obs_space)
@@ -50,8 +52,14 @@ class SharedReplayBuffer_Hetero(object):
 
         if type(share_obs_shape[-1]) == list:
             share_obs_shape = share_obs_shape[:1]
-            
-        K = self.num_agents * 2
+        
+        if args.scenario_name == 'simple_spread':
+            K = self.num_agents * 2 # for simple_spread
+        elif args.scenario_name == 'simple_tag':
+            K = self.num_agents + self.num_good + self.num_obstacles # for simple_tag
+        else:
+            raise NotImplementedError(f"Scenario {args.scenario_name} is not supported in SharedReplayBuffer_Hetero.")
+        
         D_obs_total = obs_shape[-1]
         D_share_total = obs_shape[-1]
         assert D_obs_total % K == 0, f"obs_dim {D_obs_total} is not divisible by n_inner_agents {K}"
@@ -62,6 +70,7 @@ class SharedReplayBuffer_Hetero(object):
 
         self.share_obs = np.zeros((self.episode_length + 1, self.n_rollout_threads, num_agents, K, D_share),
                                   dtype=np.float32)
+
         self.obs = np.zeros((self.episode_length + 1, self.n_rollout_threads, num_agents, K, D_obs), dtype=np.float32)
 
         self.rnn_states = np.zeros(

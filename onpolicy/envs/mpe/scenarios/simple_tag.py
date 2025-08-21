@@ -5,12 +5,16 @@ from onpolicy.envs.mpe.scenario import BaseScenario
 class Scenario(BaseScenario):
     def make_world(self, args):
         world = World()
+        world.world_length = args.episode_length
         # set any world properties first
         world.dim_c = 2
-        num_good_agents = args.num_good#1\
-        num_adversaries = args.num_adversaries#3
+        num_good_agents = args.num_good #1
+        num_adversaries = args.num_adversaries #3
         num_agents = num_adversaries + num_good_agents
-        num_landmarks = args.num_obstacles#2
+        num_landmarks = args.num_obstacles #2
+        world.num_adversaries = num_adversaries
+        world.num_good = num_good_agents
+
         # add agents
         world.agents = [Agent() for i in range(num_agents)]
         for i, agent in enumerate(world.agents):
@@ -125,20 +129,45 @@ class Scenario(BaseScenario):
                         rew += 10
         return rew
 
+    # def observation(self, agent, world):
+    #     # get positions of all entities in this agent's reference frame
+    #     entity_pos = []
+    #     for entity in world.landmarks:
+    #         if not entity.boundary:
+    #             entity_pos.append(entity.state.p_pos - agent.state.p_pos)
+    #     # communication of all other agents
+    #     comm = []
+    #     other_pos = []
+    #     other_vel = []
+    #     for other in world.agents:
+    #         if other is agent: continue
+    #         comm.append(other.state.c)
+    #         other_pos.append(other.state.p_pos - agent.state.p_pos)
+    #         if not other.adversary:
+    #             other_vel.append(other.state.p_vel)
+    #     return np.concatenate([agent.state.p_vel] + [agent.state.p_pos] + entity_pos + other_pos + other_vel)
+
+    # kevin: this is the observation function for the tag environment, which is different from the original one.
     def observation(self, agent, world):
         # get positions of all entities in this agent's reference frame
         entity_pos = []
         for entity in world.landmarks:
             if not entity.boundary:
                 entity_pos.append(entity.state.p_pos - agent.state.p_pos)
-        # communication of all other agents
         comm = []
         other_pos = []
         other_vel = []
+        self_vel = None
         for other in world.agents:
-            if other is agent: continue
+            if other is agent:
+                if not other.adversary:
+                    self_vel = other.state.p_vel  # store self velocity to append later
+                continue
             comm.append(other.state.c)
             other_pos.append(other.state.p_pos - agent.state.p_pos)
             if not other.adversary:
                 other_vel.append(other.state.p_vel)
+        # For non-adversary agents, append self velocity at the end
+        if not agent.adversary and self_vel is not None:
+            other_vel.append(self_vel)
         return np.concatenate([agent.state.p_vel] + [agent.state.p_pos] + entity_pos + other_pos + other_vel)

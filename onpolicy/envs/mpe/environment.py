@@ -432,3 +432,140 @@ class MultiAgentEnv(gym.Env):
                 for y in np.linspace(-range_max, +range_max, 5):
                     dx.append(np.array([x, y]))
         return dx
+
+class MultiAgentEnv_tag(MultiAgentEnv):
+    metadata = {'render.modes': ['human', 'rgb_array']}
+
+    def __init__(self, world,
+                 reset_callback=None,
+                 reward_callback=None,
+                 observation_callback=None,
+                 info_callback=None,
+                 done_callback=None,
+                 post_step_callback=None,
+                 shared_viewer=True,
+                 discrete_action=True):
+        super().__init__(world,
+                         reset_callback, reward_callback,
+                         observation_callback, info_callback,
+                         done_callback, post_step_callback,
+                         shared_viewer, discrete_action)
+
+        self.n_landmarks = len(world.landmarks)
+        self.n_agents    = len(world.policy_agents)
+        
+        self._count_roles()
+        print(self.n_adv)
+        print(self.n_good)
+        print(self.n_landmarks)
+        
+        self.dim_p       = world.dim_p
+        self.n_other     = self.n_agents - 1
+        self.n_other_good = self.n_good - 1
+
+        # obs_dim = (2+1) + 2*M + 2*(N-1)
+        # obs_dim_good = 2 * self.dim_p \
+        #           + self.dim_p * self.n_landmarks \
+        #           + self.dim_p * self.n_other \
+        #           + self.dim_p * self.n_other_good
+
+        obs_dim_adv = 2 * self.dim_p \
+                  + self.dim_p * self.n_landmarks \
+                  + self.dim_p * self.n_other \
+                  + self.dim_p * self.n_good
+                  
+        self.observation_space = [
+            spaces.Box(-np.inf, np.inf, (obs_dim_adv,), dtype=np.float32)
+            for _ in range(self.n_agents)
+        ]
+        
+        self.observation_space_good = [
+            spaces.Box(-np.inf, np.inf, (obs_dim_good,), dtype=np.float32)
+            for _ in range(self.n_agents)
+        ]
+        self.share_observation_space = [
+            spaces.Box(-np.inf, np.inf, (obs_dim_good*self.n_good + obs_dim_adv*self.n_adv,), dtype=np.float32)
+            for _ in range(self.n_agents)
+        ]
+    
+    def _count_roles(self):   
+        self.agents = self.world.policy_agents
+
+        # count adversaries
+        self.n_adv = sum(
+            getattr(ag, "adversary", None) is True
+            or ("adversary" in getattr(ag, "name", "").lower())
+            for ag in self.agents
+        )
+
+        # total agents - adversaries = good agents
+        self.n_good = len(self.agents) - self.n_adv
+    
+    # def reset(self):
+    #     self.current_step = 0
+    #     # reset world
+    #     self.reset_callback(self.world)
+    #     # reset renderer
+    #     self._reset_render()
+    #     # record observations for each agent
+    #     obs_n = []
+    #     self.agents = self.world.policy_agents
+
+    #     for agent in self.agents:
+    #         obs_n.append([self._get_obs(agent),agent.adversary])
+
+    #     return obs_n
+    # def _get_obs(self, agent):
+    #     # if agent.adversary:
+    #     #     pass
+    #     # print(agent.adversary)
+    #     print('1',super()._get_obs(agent).shape)
+    # obs_good = raw[]
+
+    #     # 1) self vel → local + id=1
+    #     vel   = raw[:D]
+    #     speed = np.linalg.norm(vel)
+    #     vel2d = np.array([speed, 0.], dtype=raw.dtype)
+    #     vel_feat = vel2d[np.newaxis,:]
+
+    #     # 2) landmarks → project + id=0
+    #     base    = 2 * D
+    #     lm_flat = raw[base : base + 2*self.n_landmarks]
+    #     lm_rel  = lm_flat.reshape(self.n_landmarks, 2)
+    #     lm_feat  = project_to_local(vel, speed, lm_rel)
+
+    #     # 3) other agents → project + id=1
+    #     start      = base + 2*self.n_landmarks
+    #     other_flat = raw[start : start + 2*self.n_other]
+    #     other_rel  = other_flat.reshape(self.n_other, 2)
+    #     other_feat  = project_to_local(vel, speed, other_rel)
+
+    #     # 4) concat final obs
+    #     obs = np.concatenate([vel_feat, lm_feat, other_feat], axis=0) # the size is [n_agent+n_landmark, 2]
+     
+    #     return obs
+
+    # def step(self, action_n_local):
+    #     action_n_global = []
+    #     for agent, local_act in zip(self.world.policy_agents, action_n_local):
+    #         D = self.dim_p
+    #         C = getattr(self.world, 'dim_c', 0)
+
+    #         u_local = local_act[:D] if agent.movable else None
+    #         c_local = local_act[D:D+C] if (C and not agent.silent) else None
+
+    #         if u_local is not None:
+    #             u_global = project_to_global(u_local, agent.state.p_vel)
+
+    #         if u_local is not None and c_local is not None:
+    #             act_global = np.concatenate([u_global, c_local], axis=-1)
+    #         elif u_local is not None:
+    #             act_global = u_global
+    #         else:
+    #             act_global = c_local
+
+    #         action_n_global.append(act_global)
+
+    #     return super().step(action_n_global)
+
+
