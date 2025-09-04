@@ -144,3 +144,85 @@ class MultiAgentEnv_local(MultiAgentEnv):
             action_n_global.append(act_global)
         # step through base class (uses our _get_obs for next obs)
         return super().step(action_n_global)
+
+
+# environment for all agents in the multiagent world
+# currently code assumes that no agents will be created/destroyed at runtime!
+# ...existing code...
+class MultiAgentEnv_teamid(MultiAgentEnv):
+    """
+    Similar observation structure to MultiAgentEnv_local_teamid but in the global frame.
+
+    Obs per agent:
+      [ self_vel_global(D) + id=1,
+        (lm_x, lm_y, id=0) for each landmark,
+        (ag_x, ag_y, id=1) for each OTHER agent ]
+    """
+    metadata = {'render.modes': ['human', 'rgb_array']}
+
+    def __init__(self, world,
+                 reset_callback=None,
+                 reward_callback=None,
+                 observation_callback=None,
+                 info_callback=None,
+                 done_callback=None,
+                 post_step_callback=None,
+                 shared_viewer=True,
+                 discrete_action=True):
+        super().__init__(world,
+                         reset_callback, reward_callback,
+                         observation_callback, info_callback,
+                         done_callback, post_step_callback,
+                         shared_viewer, discrete_action)
+
+        self.n_landmarks = len(world.landmarks)
+        self.n_agents    = len(world.policy_agents)
+        self.dim_p       = world.dim_p
+        self.n_other     = self.n_agents - 1
+
+        # precomputed ID‐columns (same as local version)
+        self._lm_ids    = np.zeros((self.n_landmarks, 1), dtype=np.float32)
+        self._other_ids = np.ones ((self.n_other,      1), dtype=np.float32)
+
+        # obs_dim = (D+1) + 3*M + 3*(N-1)
+        obs_dim = (self.dim_p + 1) \
+                  + 3 * self.n_landmarks \
+                  + 3 * self.n_other
+
+        self.observation_space = [
+            spaces.Box(-np.inf, np.inf, (obs_dim,), dtype=np.float32)
+            for _ in range(self.n_agents)
+        ]
+        self.share_observation_space = [
+            spaces.Box(-np.inf, np.inf, (obs_dim*self.n_agents,), dtype=np.float32)
+            for _ in range(self.n_agents)
+        ]
+
+    def _get_obs(self, agent):
+        raw = super()._get_obs(agent)
+        D   = self.dim_p
+
+        # 1) self vel → keep global + id=1
+        vel = raw[:D]
+        vel_feat = np.concatenate([vel, np.array([0.], dtype=raw.dtype)], axis=0).reshape(1,-1)
+        
+        pos = raw[D:2*D]
+        own_flat = np.concatenate([pos, np.array([1.], dtype=raw.dtype)], axis=0).reshape(1,-1)
+
+        # 2) landmarks → keep global coords + id=0
+        base    = 2 * D
+        lm_flat = raw[base : base + 2*self.n_landmarks]
+        lm_rel  = lm_flat.reshape(self.n_landmarks, 2)
+        lm_feat = np.concatenate([lm_rel, self._lm_ids], axis=1)
+        lm_flat = lm_feat.reshape(self.n_landmarks,-1)
+
+        # 3) other agents → keep global coords + id=1
+        start      = base + 2*self.n_landmarks
+        other_flat = raw[start : start + 2*self.n_other]
+        other_rel  = other_flat.reshape(self.n_other, 2)
+        other_feat = np.concatenate([other_rel, self._other_ids], axis=1)
+        other_flat = other_feat.reshape(self.n_other,-1)
+
+        # 4) concat final obs
+        obs = np.concatenate([vel_feat, own_flat, lm_flat, other_flat], axis=0)
+        return obs

@@ -88,7 +88,6 @@ class MPERunner_shared_GNN_v3(Runner_v3):
             share_obs = obs
         else:
             share_obs = obs
-
         self.buffer.share_obs[0] = share_obs.copy()
         self.buffer.obs[0] = obs.copy()
 
@@ -198,8 +197,11 @@ class MPERunner_shared_GNN_v3(Runner_v3):
         envs = self.envs
         
         all_frames = []
+        average_episode_rewards = []
+        angles = []
         for episode in range(self.all_args.render_episodes):   # number of the trails 
             obs = envs.reset()
+            
             if self.all_args.save_gifs:
                 image = envs.render('rgb_array')[0][0]
                 all_frames.append(image)
@@ -220,7 +222,7 @@ class MPERunner_shared_GNN_v3(Runner_v3):
                                                     np.concatenate(masks),
                                                     deterministic=True)
                 actions = np.array(np.split(_t2n(action), self.n_rollout_threads))
-
+                
                 if envs.action_space[0].__class__.__name__ == 'MultiDiscrete':
                     for i in range(envs.action_space[0].shape):
                         uc_actions_env = np.eye(envs.action_space[0].high[i]+1)[actions[:, :, i]]
@@ -254,7 +256,10 @@ class MPERunner_shared_GNN_v3(Runner_v3):
             episode_rewards = np.array(episode_rewards)          # shape: (T, 1, num_agents)
             render_avg_ep_reward = np.mean(np.sum(episode_rewards, axis=0))
             print(f"(Render) average episode rewards is: {render_avg_ep_reward}")
-
+            average_episode_rewards.append(render_avg_ep_reward)
         if self.all_args.save_gifs:
             imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi, loop=0)
         print(len(all_frames))
+        np.save('angles.npy', np.array(angles))
+        print(f"(Render) average episode rewards cross {self.all_args.render_episodes} trails is: {np.mean(average_episode_rewards)}")
+        print(f"(Render) The std of average episode rewards cross {self.all_args.render_episodes} trails is: {np.std(average_episode_rewards)}")

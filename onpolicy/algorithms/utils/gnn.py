@@ -13,73 +13,89 @@ class GNNLayer(nn.Module):
         input_dim: int,
         hidden_size: int,
         layer_N: int,
-        heads: int,
+        n_agent: int,
         dropout: float,
         use_orthogonal: bool,
         use_ReLU: bool,
-    ):
+        readout: str):
+        
         super(GNNLayer, self).__init__()
         self._layer_N = layer_N
         self._dropout = dropout
         self._conv_type = conv_type.upper()
-        self._heads = heads
+        self._adj = None  # cache for adjacency matrix
 
         # Activation & init
-        self._activation = [nn.LeakyReLU(), nn.ReLU()][use_ReLU]
-        init_method = [nn.init.xavier_uniform_, nn.init.orthogonal_][use_orthogonal]
-        gain = nn.init.calculate_gain(['leaky_relu','relu'][use_ReLU])
-        def init_(m):
-            return init(m, init_method, lambda x: nn.init.constant_(x,0), gain=gain)
-
-        def init_conv(conv):
-            # 1) Initialize the internal linear projection
-            if hasattr(conv, 'lin') and isinstance(conv.lin, nn.Linear):
-                init_method(conv.lin.weight, gain=gain)
-                nn.init.constant_(conv.lin.bias, 0.)
-
-            # 2) If it’s a GAT, also init its attention parameters
-            if isinstance(conv, GATConv):
-                # depending on your PyG version these may be named att, att_l / att_r, etc.
-                for att_name in ['att', 'att_l', 'att_r']:
-                    if hasattr(conv, att_name):
-                        param = getattr(conv, att_name)
-                        init_method(param, gain=gain)
-
-            return conv
+        self.active_func = [nn.Tanh(), nn.ReLU()][use_ReLU]
+        self.read_out = readout
+        self.agent_groups = [1, n_agent] # split the velocity and the position
+        self.group_indices = []
+        start = 0
+        for size in self.agent_groups:
+            indices = list(range(start, start + size))
+            self.group_indices.append(indices)
+            start += size
         
-        # Map conv types
-        conv_map = {'GAT': GATConv, 'GCN': GCNConv}
-        if self._conv_type not in conv_map:
-            raise ValueError(f"Unsupported conv_type: {conv_type}")
-        Conv = conv_map[self._conv_type]
-
         # Build layers: all output hidden_size
-        self.convs = nn.ModuleList()
-        for i in range(layer_N):
-            in_c = input_dim if i == 0 else (
-                hidden_size * self._heads if self._conv_type == 'GAT' else hidden_size
-            )
-            is_last = (i == layer_N - 1)
-            if self._conv_type == 'GAT':
-                if is_last:
-                    conv = Conv(in_c, hidden_size, heads=1, concat=False, dropout=dropout)
-                else:
-                    conv = Conv(in_c, hidden_size, heads=self._heads, concat=True, dropout=dropout)
-            else:  # GCN
-                conv = Conv(in_c, hidden_size)
-                
-            # init the linear projection
-            conv = init_conv(conv)
-            self.convs.append(conv)
+        self.message_fn = nn.ModuleList()
+        for _ in self.agent_groups:
+            fn = nn.ModuleList([nn.Linear(input_dim, hidden_size)])
+            for _ in range(layer_N):
+                fn.append(GraphomerLayer(hidden_size, hidden_size, use_ReLU, use_orthogonal))
+            self.message_fn.append(fn)
+    
+        self.register_buffer('adj', make_group_adjacency(self.agent_groups).to(torch.float32))
         
+        dim = len(self.agent_groups) * hidden_size
+        self.fn_read = nn.Sequential(nn.Linear(dim, hidden_size), self.active_func)
+        
+        if readout == 'avg':
+            self.pool = lambda t, dim: torch.mean(t, dim=dim)
+        elif readout == 'max':
+            self.pool = lambda t, dim: torch.max(t, dim=dim).values
+        else:
+            raise NotImplementedError
 
-    def forward(self, x, edge_index) -> torch.Tensor:
-        for i, conv in enumerate(self.convs):
-            x = F.dropout(x, p=self._dropout, training=self.training)
-            x = conv(x, edge_index)
-            if i < self._layer_N - 1:
-                x = self._activation(x)
-        return x
+    def get_adj(self, device):
+        # Only regenerate if agent_groups changes or device changes
+        if (self._adj is None or
+            self._adj.shape[0] != sum(self.agent_groups) or
+            self._adj.device != device):
+            self._adj = make_group_adjacency(self.agent_groups).to(device).to(torch.float32)
+        return self._adj
+    
+    def mlp_out(self, features:list):
+        """
+        param : [batch_size, n_agent, self.sa_dim] tensor
+        features: list of tensors, each of shape [B, n_group_agents, hidden_size]
+        """
+        feat_all = []
+        for feat in features:
+            feat = self.pool(feat, dim=1)  # pool over agents within group -> [B, hidden]
+            feat_all.append(feat)
+        # concatnate the features
+        feature = torch.cat(feat_all, dim=-1) # [B, G*hidden]
+        return self.fn_read(feature)
+
+    def forward(self, x:torch.Tensor, edge_index):
+        # a) update the message among agent groups
+        adj = self.get_adj(x.device)
+        embedding = []
+        for idx,fn in zip(self.group_indices, self.message_fn):
+            idx_t = torch.tensor(idx, device=x.device, dtype=torch.long)
+            x_g = x.index_select(dim=1, index=idx_t)    # [B, n_g, in_dim]
+            adj_g = adj.index_select(0, idx_t).index_select(1, idx_t)  # [n_g, n_g]
+            h = x_g
+            for layer in fn:
+                if  isinstance(layer,nn.Linear):
+                    h = layer(h) 
+                    h = self.active_func(h)    #nn.Linear is not followed with activate function
+                else:
+                    h = layer(h, adj_g)
+            embedding.append(h)
+        
+        out = self.mlp_out(embedding)
+        return out
 
 
 class GNNLayer_Hetero(nn.Module):
@@ -112,6 +128,8 @@ class GNNLayer_Hetero(nn.Module):
         """
         super().__init__()
         self.agent_groups = agent_groups
+        self._adj = None  # cache for adjacency matrix
+        
         self.active_func = [nn.Tanh(), nn.ReLU()][use_ReLU]
         
         self.group_indices = []
@@ -120,9 +138,6 @@ class GNNLayer_Hetero(nn.Module):
             indices = list(range(start, start + size))
             self.group_indices.append(indices)
             start += size
-            
-        self.read_out = read_out
-        self.active_func = [nn.Tanh(), nn.ReLU()][use_ReLU]
         
         # 2) build the block for message passing
         self.message_fn = nn.ModuleList()
@@ -154,8 +169,8 @@ class GNNLayer_Hetero(nn.Module):
         if use_attention:  # ignore it, it has been built in the Graphomer.
             raise NotImplementedError
         else:
-            self.register_buffer('adj',make_group_adjacency(agent_groups).to(torch.float32)  # stays on model's device
-)
+            self.register_buffer('adj',make_group_adjacency(agent_groups).to(torch.float32))  # stays on model's device
+            # self.register_buffer('adj',make_group_adjacency([4,4]).to(torch.float32))
 
         if read_out == 'avg':
             self.pool = lambda t, dim: torch.mean(t, dim=dim)
@@ -163,7 +178,15 @@ class GNNLayer_Hetero(nn.Module):
             self.pool = lambda t, dim: torch.max(t, dim=dim).values
         else:
             raise NotImplementedError
-            
+
+    def get_adj(self, device):
+        # Only regenerate if agent_groups changes or device changes
+        if (self._adj is None or
+            self._adj.shape[0] != sum(self.agent_groups) or
+            self._adj.device != device):
+            self._adj = make_group_adjacency(self.agent_groups).to(device).to(torch.float32)
+        return self._adj
+    
     def mlp_out(self, features:list):
         """
         param : [batch_size, n_agent, self.sa_dim] tensor
@@ -179,11 +202,12 @@ class GNNLayer_Hetero(nn.Module):
 
     def forward(self, x:torch.Tensor, edge_index):
         # a) update the message among agent groups
+        adj = self.get_adj(x.device)
         embedding = []
         for idx,fn in zip(self.group_indices, self.message_fn):
             idx_t = torch.tensor(idx, device=x.device, dtype=torch.long)
             x_g = x.index_select(dim=1, index=idx_t)    # [B, n_g, in_dim]
-            adj_g = self.adj.index_select(0, idx_t).index_select(1, idx_t)  # [n_g, n_g]
+            adj_g = adj.index_select(0, idx_t).index_select(1, idx_t)  # [n_g, n_g]
             h = x_g
             for layer in fn:
                 if  isinstance(layer,nn.Linear):
@@ -220,12 +244,14 @@ class GNNBase(nn.Module):
         if args.scenario_name == 'simple_spread':
             self._n_landmarks = args.num_landmarks
             self._n_agents = args.num_agents
+            self._n_total = self._n_landmarks + self._n_agents
         # for simple_tag
         if args.scenario_name == 'simple_tag':
             self._n_obstacles = args.num_obstacles
             self._n_good = args.num_good
             self._n_adversaries = args.num_adversaries
             self._n_agents = self._n_good + self._n_adversaries
+            self._n_total = self._n_obstacles + self._n_agents
 
         self._in_dim = 2 # for MPE task
         if args.teamid:
@@ -248,7 +274,7 @@ class GNNBase(nn.Module):
                         self.agent_group = [1, self._n_obstacles, self._n_adversaries, self._n_good - 1, self._n_good-1]
             elif role == 'adversary':   
                 if self._n_obstacles == 0:
-                    self.agent_group = [1, self._n_good, self._n_adversaries - 1, self._n_good, self._n_good]
+                    self.agent_group = [1, self._n_adversaries - 1, self._n_good, self._n_good]
                 else:
                     self.agent_group = [1, self._n_obstacles, self._n_adversaries - 1, self._n_good, self._n_good]
             else:
@@ -278,10 +304,11 @@ class GNNBase(nn.Module):
                 input_dim=self._in_dim,  #
                 hidden_size=self.hidden_size,
                 layer_N=self._layer_N,
-                heads=self._heads,
+                n_agent=self._n_total,
                 dropout=self._dropout,
                 use_orthogonal=self._use_orthogonal,
                 use_ReLU=self._use_ReLU,
+                readout='max'
             )
 
     def forward(self, x: torch.Tensor, edge_index: torch.LongTensor) -> torch.Tensor:

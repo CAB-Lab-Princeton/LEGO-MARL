@@ -16,6 +16,7 @@ class ACTLayer(nn.Module):
         self.multi_discrete = False
         self.mujoco_box = False
         self.action_type = action_space.__class__.__name__
+        self.action_bound = args.action_bound
 
         if action_space.__class__.__name__ == "Discrete":
             action_dim = action_space.n
@@ -82,7 +83,18 @@ class ACTLayer(nn.Module):
             action_logits = self.action_out(x)
             actions = action_logits.mode() if deterministic else action_logits.sample() 
             action_log_probs = action_logits.log_probs(actions)
-        
+
+            if self.action_bound:
+                # kevin: added the boundary
+                raw_actions = actions
+                # Apply tanh to bound actions to [-1, 1]
+                actions = torch.tanh(raw_actions)
+                # Adjust log probabilities for the tanh transformation
+                raw_action_log_probs = action_logits.log_probs(raw_actions)
+                log_det_jacobian = 2 * (torch.log(torch.tensor(2.0)) - raw_actions - torch.nn.functional.softplus(-2 * raw_actions))
+                action_log_probs = raw_action_log_probs - log_det_jacobian.sum(dim=-1, keepdim=True)
+                    
+            
         else:
             action_logits = self.action_out(x, available_actions)
             actions = action_logits.mode() if deterministic else action_logits.sample() 
@@ -162,6 +174,21 @@ class ACTLayer(nn.Module):
         elif self.mujoco_box:
             action_logits = self.action_out(x)
             action_log_probs = action_logits.log_probs(action)
+            
+            if self.action_bound:
+                # `action` is expected to be in (-1, 1) (post-tanh). Invert tanh to get the pre-tanh value `u`+            
+                eps = 1e-6
+                y = action.clamp(min=-1.0 + eps, max=1.0 - eps)
+                # atanh(y) = 0.5 * (log1p(y) - log1p(-y))
+                raw_action = 0.5 * (torch.log1p(y) - torch.log1p(-y))
+
+                # log prob of the raw (pre-tanh) action under the Gaussian
+                raw_action_log_probs = action_logits.log_probs(raw_action)
+                # Jacobian correction: sum log(1 - tanh(u)^2) = 2*(log(2) - u - softplus(-2u))
+                log2 = torch.log(torch.tensor(2.0, device=raw_action.device, dtype=raw_action.dtype))
+                log_det_jacobian = 2 * (log2 - raw_action - torch.nn.functional.softplus(-2.0 * raw_action))
+                action_log_probs = raw_action_log_probs - log_det_jacobian.sum(dim=-1, keepdim=True)
+                        
             if active_masks is not None:
                 dist_entropy = (action_logits.entropy()*active_masks.squeeze(-1)).sum()/active_masks.sum()
             else:

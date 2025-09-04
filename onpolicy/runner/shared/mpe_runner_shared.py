@@ -81,7 +81,7 @@ class MPERunner_shared(Runner):
     def warmup(self):
         # reset env
         obs = self.envs.reset()
-        print(obs.shape)
+
         # replay buffer
         if self.use_centralized_V:
             share_obs = obs.reshape(self.n_rollout_threads, -1)
@@ -194,6 +194,7 @@ class MPERunner_shared(Runner):
         envs = self.envs
         
         all_frames = []
+        average_episode_rewards = []
         for episode in range(self.all_args.render_episodes):
             obs = envs.reset()
             if self.all_args.save_gifs:
@@ -251,6 +252,9 @@ class MPERunner_shared(Runner):
                     envs.render('human')
 
             print("(Render) average episode rewards is: " + str(np.mean(np.sum(np.array(episode_rewards), axis=0))))
+            average_episode_rewards.append(np.mean(np.sum(np.array(episode_rewards), axis=0)))
 
         if self.all_args.save_gifs:
             imageio.mimsave(str(self.gif_dir) + '/render.gif', all_frames, duration=self.all_args.ifi, loop=0)
+        print(f"(Render) average episode rewards cross {self.all_args.render_episodes} trails is: {np.mean(average_episode_rewards)}")
+        print(f"(Render) The std of average episode rewards cross {self.all_args.render_episodes} trails is: {np.std(average_episode_rewards)}")

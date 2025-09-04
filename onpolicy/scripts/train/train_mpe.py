@@ -8,7 +8,7 @@ import numpy as np
 from pathlib import Path
 import torch
 from onpolicy.config import get_config
-from onpolicy.envs.mpe.MPE_env import MPEEnv, MPEEnv_local, MPEEnv_local_teamid, MPEEnv_local_hetero
+from onpolicy.envs.mpe.MPE_env import MPEEnv, MPEEnv_local, MPEEnv_local_teamid, MPEEnv_local_hetero, MPEEnv_teamid
 from onpolicy.envs.env_wrappers import SubprocVecEnv, DummyVecEnv
 
 """Train script for MPEs."""
@@ -25,7 +25,10 @@ def make_train_env(all_args):
                     else:
                         env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
                 else:
-                    env = MPEEnv(all_args) 
+                    if all_args.teamid:
+                        env = MPEEnv_teamid(all_args) # kevin: GNN but no local, and has teamid.
+                    else:
+                        env = MPEEnv(all_args) 
             else:
                 print("Can not support the " +
                       all_args.env_name + "environment.")
@@ -51,7 +54,10 @@ def make_eval_env(all_args):
                     else:
                         env = MPEEnv_local(all_args)  # kevin: I create a new wrapper of the simulation, that output the observation in agent's local frame.
                 else:
-                    env = MPEEnv(all_args) 
+                    if all_args.teamid:
+                        env = MPEEnv_teamid(all_args)
+                    else:
+                        env = MPEEnv(all_args)
             else:
                 print("Can not support the " +
                       all_args.env_name + "environment.")

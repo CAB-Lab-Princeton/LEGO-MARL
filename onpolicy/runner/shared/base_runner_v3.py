@@ -5,6 +5,7 @@ import torch
 from tensorboardX import SummaryWriter
 from onpolicy.utils.shared_buffer import SharedReplayBuffer
 from onpolicy.utils.shared_buffer_hetero import SharedReplayBuffer_Hetero
+from onpolicy.utils.shared_buffer_GNN import SharedReplayBuffer_GNN
 def _t2n(x):
     """Convert torch tensor to a numpy array."""
     return x.detach().cpu().numpy()
@@ -46,6 +47,9 @@ class Runner_v3(object):
         self.use_gifs = self.all_args.save_gifs
         if self.all_args.scenario_name == 'simple_tag':
             self.num_agents = self.all_args.num_adversaries + self.all_args.num_good
+            self.num_adversaries = self.all_args.num_adversaries
+            self.num_good = self.all_args.num_good
+            
         # interval
         self.save_interval = self.all_args.save_interval
         self.use_eval = self.all_args.use_eval
@@ -114,12 +118,20 @@ class Runner_v3(object):
         
         # buffer
         if self.algorithm_name == "leg-mappo": 
-            self.buffer = SharedReplayBuffer_Hetero(self.all_args,
-                                                self.num_agents,
-                                                self.envs.observation_space[0],
-                                                share_observation_space,
-                                                self.envs.action_space[0],
-                                                )
+            if self.all_args.hetero:
+                self.buffer = SharedReplayBuffer_Hetero(self.all_args,
+                                                    self.num_agents,
+                                                    self.envs.observation_space[0],
+                                                    share_observation_space,
+                                                    self.envs.action_space[0],
+                                                    )
+            else:
+                self.buffer = SharedReplayBuffer_GNN(self.all_args,
+                                                        self.num_agents,
+                                                        self.envs.observation_space[0],
+                                                        share_observation_space,
+                                                        self.envs.action_space[0],
+                                                        )
         else:
             self.buffer = SharedReplayBuffer(self.all_args,
                                             self.num_agents,
@@ -179,14 +191,20 @@ class Runner_v3(object):
         if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
             self.policy.save(self.save_dir, episode)
         else:
-            policy_actor_good = self.trainer.policy.actor_good
-            torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
-            policy_actor_adversary = self.trainer.policy.actor_adversary
-            torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
-            policy_critic_good = self.trainer.policy.critic_good
-            torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
-            policy_critic_adversary = self.trainer.policy.critic_adversary
-            torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
+            if self.all_args.scenario_name == 'simple_tag':
+                policy_actor_good = self.trainer.policy.actor_good
+                torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
+                policy_actor_adversary = self.trainer.policy.actor_adversary
+                torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
+                policy_critic_good = self.trainer.policy.critic_good
+                torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
+                policy_critic_adversary = self.trainer.policy.critic_adversary
+                torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
+            else:
+                policy_actor = self.trainer.policy.actor
+                torch.save(policy_actor.state_dict(), str(self.save_dir) + "/actor.pt")
+                policy_critic = self.trainer.policy.critic
+                torch.save(policy_critic.state_dict(), str(self.save_dir) + "/critic.pt")
 
     def restore(self, model_dir):
         """Restore policy's networks from a saved model."""

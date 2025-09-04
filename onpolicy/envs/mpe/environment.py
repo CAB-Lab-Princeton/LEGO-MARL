@@ -450,18 +450,13 @@ class MultiAgentEnv_tag(MultiAgentEnv):
                          observation_callback, info_callback,
                          done_callback, post_step_callback,
                          shared_viewer, discrete_action)
-
+        
         self.n_landmarks = len(world.landmarks)
+        self.n_good    = world.num_good
+        self.n_adversaries = world.num_adversaries
         self.n_agents    = len(world.policy_agents)
-        
-        self._count_roles()
-        print(self.n_adv)
-        print(self.n_good)
-        print(self.n_landmarks)
-        
         self.dim_p       = world.dim_p
         self.n_other     = self.n_agents - 1
-        self.n_other_good = self.n_good - 1
 
         # obs_dim = (2+1) + 2*M + 2*(N-1)
         # obs_dim_good = 2 * self.dim_p \
@@ -469,37 +464,20 @@ class MultiAgentEnv_tag(MultiAgentEnv):
         #           + self.dim_p * self.n_other \
         #           + self.dim_p * self.n_other_good
 
-        obs_dim_adv = 2 * self.dim_p \
-                  + self.dim_p * self.n_landmarks \
-                  + self.dim_p * self.n_other \
-                  + self.dim_p * self.n_good
-                  
+        # obs_dim = (2+1) + 2*M + 2*(N-1)
+        obs_dim = self.dim_p * 2 \
+                  + 2 * self.n_landmarks \
+                  + 2 * self.n_other \
+                  + 2 * self.n_good   
+
         self.observation_space = [
-            spaces.Box(-np.inf, np.inf, (obs_dim_adv,), dtype=np.float32)
-            for _ in range(self.n_agents)
-        ]
-        
-        self.observation_space_good = [
-            spaces.Box(-np.inf, np.inf, (obs_dim_good,), dtype=np.float32)
+            spaces.Box(-np.inf, np.inf, (obs_dim,), dtype=np.float32)
             for _ in range(self.n_agents)
         ]
         self.share_observation_space = [
-            spaces.Box(-np.inf, np.inf, (obs_dim_good*self.n_good + obs_dim_adv*self.n_adv,), dtype=np.float32)
+            spaces.Box(-np.inf, np.inf, (obs_dim*self.n_agents,), dtype=np.float32)
             for _ in range(self.n_agents)
         ]
-    
-    def _count_roles(self):   
-        self.agents = self.world.policy_agents
-
-        # count adversaries
-        self.n_adv = sum(
-            getattr(ag, "adversary", None) is True
-            or ("adversary" in getattr(ag, "name", "").lower())
-            for ag in self.agents
-        )
-
-        # total agents - adversaries = good agents
-        self.n_good = len(self.agents) - self.n_adv
     
     # def reset(self):
     #     self.current_step = 0

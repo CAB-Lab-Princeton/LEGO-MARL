@@ -64,7 +64,6 @@ class Actor(nn.Module):
         :return rnn_states: (torch.Tensor) updated RNN hidden states.
         """
         masks = check(masks).to(**self.tpdv)
-        
         if available_actions is not None:
             available_actions = check(available_actions).to(**self.tpdv)
 
@@ -72,7 +71,7 @@ class Actor(nn.Module):
         if self.hetero:
             actor_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
         else: 
-            actor_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+            actor_features = self.base(batch_graph, batch_graph)
         # choice 2: take the global pooling
         # actor_features_agent = self.pool(self.base(batch_graph.x, batch_graph.edge_index, batch_graph.batch), batch_graph.batch)
         
@@ -107,7 +106,7 @@ class Actor(nn.Module):
         if self.hetero:
             actor_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
         else: 
-            actor_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+            actor_features = self.base(batch_graph, batch_graph)
         # choice 2: take the global pooling
         # actor_features_agent = self.pool(self.base(batch_graph.x, batch_graph.edge_index), batch_graph.batch)
 
@@ -172,7 +171,7 @@ class Critic(nn.Module):
         if self.hetero:
             critic_features = self.base(batch_graph, batch_graph)  # in hetero, we don't use graph data structure
         else: 
-            critic_features = self.base(batch_graph.x, batch_graph.edge_index)[0::2*self.n_agent, :] 
+            critic_features = self.base(batch_graph, batch_graph)
         # choice 2: take the global pooling
         # critic_features = self.pool(self.base(batch_graph.x, batch_graph.edge_index),  batch_graph.batch)
 
