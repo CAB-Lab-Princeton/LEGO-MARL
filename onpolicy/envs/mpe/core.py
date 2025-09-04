@@ -140,6 +140,9 @@ class World(object):
         self.num_landmarks = 0
         self.num_good = 0
         self.num_adversaries = 0
+        
+        #kevin
+        self.generalization = None
 
     # return all entities in the world
     @property

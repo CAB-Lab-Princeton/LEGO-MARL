@@ -321,7 +321,7 @@ def get_config():
     # MAX_CYCLE is equal to episode_length here.
     parser.add_argument("--use_render_during", action='store_true', default=False, help="render during the training.")
     ##### for simple_spread #####
-    
+    parser.add_argument("--generalization", type=str, default='all', choices=["all", "left", 'right'], help="generalization setting.")
     parser.add_argument("--local_ratio", type=float, default=0.5, help="Weight applied to local reward and global reward. Global reward weight will always be 1 - local reward weight.")
     ##### for simple_tag #####
     parser.add_argument("--num_good", type=int, default=1, help="number of evaders.")

@@ -28,6 +28,8 @@ class Scenario(BaseScenario):
             landmark.collide = False
             landmark.movable = False
         # make initial conditions
+        #kevin
+        self.generalization = args.generalization
         self.reset_world(world)
         return world
 
@@ -37,11 +39,38 @@ class Scenario(BaseScenario):
 
         world.assign_landmark_colors()
 
+        world.generalization = self.generalization
+
         # set random initial states
         for agent in world.agents:
             agent.state.p_pos = np.random.uniform(-1, +1, world.dim_p)
             agent.state.p_vel = np.zeros(world.dim_p)
             agent.state.c = np.zeros(world.dim_c)
+        for i, landmark in enumerate(world.landmarks):
+            landmark.state.p_pos = 0.8 * np.random.uniform(-1, +1, world.dim_p)
+            landmark.state.p_vel = np.zeros(world.dim_p)
+            
+        if world.generalization == 'all':
+            for agent in world.agents:
+                agent.state.p_pos = np.random.uniform(-1, +1, world.dim_p)
+                agent.state.p_vel = np.zeros(world.dim_p)
+                agent.state.c = np.zeros(world.dim_c)
+        elif world.generalization == 'left':
+            for agent in world.agents:
+                p_pos = np.empty(world.dim_p)
+                p_pos[0] = np.random.uniform(-1, 0)
+                p_pos[1] = np.random.uniform(-1, 1)
+                agent.state.p_pos = p_pos
+                agent.state.p_vel = np.zeros(world.dim_p)
+                agent.state.c = np.zeros(world.dim_c)
+        elif world.generalization == 'right':
+            for agent in world.agents:
+                p_pos = np.empty(world.dim_p)
+                p_pos[0] = np.random.uniform(0, 1)
+                p_pos[1] = np.random.uniform(-1, 1)
+                agent.state.p_pos = p_pos
+                agent.state.p_vel = np.zeros(world.dim_p)
+                agent.state.c = np.zeros(world.dim_c)
         for i, landmark in enumerate(world.landmarks):
             landmark.state.p_pos = 0.8 * np.random.uniform(-1, +1, world.dim_p)
             landmark.state.p_vel = np.zeros(world.dim_p)
