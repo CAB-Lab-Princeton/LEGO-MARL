@@ -154,8 +154,7 @@ class GNNLayer_Hetero(nn.Module):
         if use_attention:  # ignore it, it has been built in the Graphomer.
             raise NotImplementedError
         else:
-            self.register_buffer('adj',make_group_adjacency(agent_groups).to(torch.float32)  # stays on model's device
-)
+            self.register_buffer('adj',make_group_adjacency(agent_groups).to(torch.float32))  # stays on model's device
 
         if read_out == 'avg':
             self.pool = lambda t, dim: torch.mean(t, dim=dim)

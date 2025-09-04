@@ -179,14 +179,20 @@ class Runner_v3(object):
         if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
             self.policy.save(self.save_dir, episode)
         else:
-            policy_actor_good = self.trainer.policy.actor_good
-            torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
-            policy_actor_adversary = self.trainer.policy.actor_adversary
-            torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
-            policy_critic_good = self.trainer.policy.critic_good
-            torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
-            policy_critic_adversary = self.trainer.policy.critic_adversary
-            torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
+            if self.all_args.scenario_name == 'simple_tag':
+                policy_actor_good = self.trainer.policy.actor_good
+                torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
+                policy_actor_adversary = self.trainer.policy.actor_adversary
+                torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
+                policy_critic_good = self.trainer.policy.critic_good
+                torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
+                policy_critic_adversary = self.trainer.policy.critic_adversary
+                torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
+            else:
+                policy_actor = self.trainer.policy.actor
+                torch.save(policy_actor.state_dict(), str(self.save_dir) + "/actor.pt")
+                policy_critic = self.trainer.policy.critic
+                torch.save(policy_critic.state_dict(), str(self.save_dir) + "/critic.pt")
 
     def restore(self, model_dir):
         """Restore policy's networks from a saved model."""

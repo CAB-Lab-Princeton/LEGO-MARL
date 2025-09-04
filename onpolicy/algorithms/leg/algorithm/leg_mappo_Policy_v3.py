@@ -26,8 +26,8 @@ class LEG_MAPPOPolicy_v3:
         self.share_obs_space = cent_obs_space
         self.act_space = act_space
 
-        self.actor = Actor(args, self.obs_space, self.act_space, self.device)
-        self.critic = Critic(args, self.share_obs_space, self.device)
+        self.actor = Actor(args, self.obs_space, self.act_space,None, device=self.device)
+        self.critic = Critic(args, self.share_obs_space, None, self.device)
 
         self.actor_optimizer = torch.optim.Adam(self.actor.parameters(),
                                                 lr=self.lr, eps=self.opti_eps,
