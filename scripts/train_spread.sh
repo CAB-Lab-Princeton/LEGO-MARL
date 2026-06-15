@@ -1,8 +1,10 @@
 #!/bin/bash
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT:$PYTHONPATH"
 # Train LEGO-MAPPO on the cooperative navigation task (simple_spread).
 # 3 agents must cover 3 landmarks while avoiding collisions.
 
-CUDA_VISIBLE_DEVICES=0 python ../onpolicy/scripts/train/train_mpe.py \
+CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/train/train_mpe.py" \
     --env_name MPE \
     --algorithm_name lego-mappo \
     --experiment_name spread \

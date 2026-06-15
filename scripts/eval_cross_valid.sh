@@ -1,8 +1,10 @@
 #!/bin/bash
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT:$PYTHONPATH"
 # Render / evaluate a cross-validation rollout (LEGO vs. baseline) on simple_tag.
 # Use the same --cross_valid mode and --model_dir that produced the checkpoints.
 
-CUDA_VISIBLE_DEVICES=0 python ../onpolicy/scripts/eval/eval_cross_valid.py \
+CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/eval/eval_cross_valid.py" \
     --env_name MPE \
     --algorithm_name lego-mappo \
     --experiment_name cross_valid \

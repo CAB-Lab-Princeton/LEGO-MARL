@@ -65,7 +65,9 @@ onpolicy/
 scripts/                            # ready-to-run example shell scripts
 ```
 
-Ready-to-run wrappers live in [`scripts/`](scripts/) (run them from inside that folder):
+Ready-to-run wrappers live in [`scripts/`](scripts/). They are location-independent — each script
+adds the repo root to `PYTHONPATH` and resolves paths relative to itself, so you can launch them
+from anywhere (e.g. `bash ./scripts/train_spread.sh` from the repo root) without `pip install`:
 
 | Script | What it does |
 |--------|--------------|

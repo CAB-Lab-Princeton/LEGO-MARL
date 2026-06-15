@@ -1,10 +1,12 @@
 #!/bin/bash
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT:$PYTHONPATH"
 # Train LEGO-MAPPO on the predator-prey task (simple_tag).
 # 3 adversaries (pursuers) chase 2 good agents (evaders) among 2 obstacles.
 # --occlusion enables line-of-sight occlusion by obstacles.
 # --action_bound squashes actions to [-1, 1] with tanh.
 
-CUDA_VISIBLE_DEVICES=0 python ../onpolicy/scripts/train/train_mpe.py \
+CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/train/train_mpe.py" \
     --env_name MPE \
     --algorithm_name lego-mappo \
     --experiment_name trajectory \

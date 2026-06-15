@@ -1,4 +1,6 @@
 #!/bin/bash
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT:$PYTHONPATH"
 # Cross-validate LEGO-MAPPO against the baseline policy on simple_tag.
 #   forward  : LEGO controls the adversary team, baseline controls the good team
 #   backward : baseline controls the adversary team, LEGO controls the good team
@@ -7,7 +9,7 @@
 for mode in forward backward
 do
   echo "=== cross-validation mode: $mode ==="
-  CUDA_VISIBLE_DEVICES=0 python ../onpolicy/scripts/train/train_cross_valid.py \
+  CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/train/train_cross_valid.py" \
       --env_name MPE \
       --algorithm_name lego-mappo \
       --experiment_name cross_valid \
