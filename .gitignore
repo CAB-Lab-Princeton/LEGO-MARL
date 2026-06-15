@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Experiment outputs
+onpolicy/scripts/results/
+results/
+wandb/
+logs/
+tb_plots/
+gifs/
+*.pt
+*.npy
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+.nfs*
+
+# Local scratch
+.tmp/
