@@ -309,7 +309,6 @@ def get_config():
     # ===================== LEGO-MAPPO / GNN options =====================
     ##### general ######
     parser.add_argument("--local_frame", action='store_true', default=False, help="If we use the observation in agent's local frame.")
-    parser.add_argument("--teamid", action='store_true', default=False, help="If we use the observation in agent's local frame with teamid.")
     parser.add_argument("--action_bound", action='store_true', default=False, help="If we use bounded action (range in [-1,1] by tanh).")
     ##### for GNN layer ######
     parser.add_argument("--gnn_type", type=str, default="Graphomer", choices=["GAT","GCN", "Graphomer"],help="Choose from: GAT, GCN")

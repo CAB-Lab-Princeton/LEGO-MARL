@@ -34,9 +34,6 @@ class GraphEncoder_spread:
             )
         self.edge_index = edge_index.long().to(self.device)
 
-        # # set the teamid
-        # self.teamid = torch.zeros(self.n_agents*2,1)
-        # self.teamid[:self.n_agents,:] = 1.
         
     def encode(self, obs_batch: torch.Tensor):
         """
@@ -49,7 +46,6 @@ class GraphEncoder_spread:
         for obs in obs_batch:
             # collect one Data per rollout
             x = obs.view(self.n_agents*2, -1)  # (num_agents+num_landmark, 2 or 3)
-            # x = torch.cat([x, self.teamid], dim=1)
             data_list.append(Data(x=x, edge_index=self.edge_index))
         return data_list
     

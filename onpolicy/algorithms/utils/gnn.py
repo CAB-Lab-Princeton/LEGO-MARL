@@ -348,10 +348,6 @@ class GNNBase(nn.Module):
             self._n_total = self._n_obstacles + self._n_agents
 
         self._in_dim = 2 # for MPE task
-        if args.teamid:
-            self._in_dim += 1 
-            
-        assert not (args.hetero and args.teamid)
         if args.scenario_name == 'simple_spread':
             self.agent_group = [1, self._n_landmarks, self._n_agents -1] # [ego_agent,  landmark, other agents]
         if args.scenario_name == 'simple_tag':
