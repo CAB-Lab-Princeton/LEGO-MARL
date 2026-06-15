@@ -37,3 +37,10 @@ do
       --local_frame \
       --cross_valid $mode
 done
+
+# Generate the reward curve for each cross-validation mode into the results folder.
+for mode in forward backward
+do
+  python "$ROOT/onpolicy/scripts/plot_rewards.py" \
+      --result_dir "$ROOT/results/MPE/simple_tag/lego-cross-valid/cross_valid_$mode"
+done

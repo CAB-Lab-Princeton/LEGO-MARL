@@ -4,7 +4,7 @@ export PYTHONPATH="$ROOT:$PYTHONPATH"
 # Render / evaluate a trained LEGO-MAPPO policy on simple_spread and save GIFs.
 # Set --model_dir to the folder holding the saved checkpoint (actor.pt). It is
 # resolved relative to
-# onpolicy/scripts/results/<env>/<scenario>/<algo>/<experiment_name>/.
+# results/<env>/<scenario>/<algo>/<experiment_name>/.
 # Rendering requires a single rollout thread.
 
 CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/eval/eval_mpe.py" \

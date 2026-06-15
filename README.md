@@ -61,8 +61,10 @@ onpolicy/
 └── scripts/
     ├── train/train_mpe.py          # train entry point
     ├── train/train_cross_valid.py  # cross-validation train entry point
-    └── eval/eval_mpe.py, eval/eval_cross_valid.py   # render / evaluate
+    ├── eval/eval_mpe.py, eval/eval_cross_valid.py   # render / evaluate
+    └── plot_rewards.py             # draw reward curves from training logs
 scripts/                            # ready-to-run example shell scripts
+results/                            # training outputs: logs, checkpoints, reward curves (git-ignored)
 ```
 
 Ready-to-run wrappers live in [`scripts/`](scripts/). They are location-independent — each script
@@ -104,7 +106,9 @@ python ./onpolicy/scripts/train/train_mpe.py \
 ```
 
 Models and TensorBoard logs are written under
-`onpolicy/scripts/results/MPE/<scenario>/<algorithm>/<experiment_name>/run<k>/`.
+`results/MPE/<scenario>/<algorithm>/<experiment_name>/run<k>/` at the repo root. Each example
+training script (`train_spread.sh`, `train_tag.sh`, `cross_valid_tag.sh`) also generates a reward
+curve automatically when training finishes — see [Reward curves](#reward-curves).
 
 ### Key arguments
 
@@ -140,6 +144,31 @@ python ./onpolicy/scripts/eval/eval_mpe.py \
 checkpoints (`actor_good.pt` / `actor_adversary.pt` for `simple_tag`, `actor.pt` for
 `simple_spread`). Rendering requires `--n_rollout_threads 1`; GIFs are written to a `gifs/`
 subfolder.
+
+---
+
+## Reward curves
+
+Each example training script automatically calls
+[`onpolicy/scripts/plot_rewards.py`](onpolicy/scripts/plot_rewards.py) when training finishes, and
+saves the reward curve **into the same results folder** as the run
+(`results/MPE/<scenario>/<algorithm>/<experiment_name>/average_episode_rewards_curve.png`). If
+several seeds/runs share that experiment folder, the curve shows their mean ± std.
+
+You can also run it manually on any results folder:
+
+```bash
+python ./onpolicy/scripts/plot_rewards.py \
+    --result_dir results/MPE/simple_tag/lego-mappo/trajectory \
+    --tag average_episode_rewards        # any logged scalar; this is the default
+```
+
+It reads the `summary.json` files exported at the end of training (no TensorBoard needed). For an
+interactive view of every logged scalar, you can still use TensorBoard:
+
+```bash
+tensorboard --logdir results/MPE/simple_tag/lego-mappo
+```
 
 ---
 
