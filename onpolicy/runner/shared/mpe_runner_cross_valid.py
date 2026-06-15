@@ -297,6 +297,9 @@ class MPERunner_shared_cross_valid(object):
 
     def save(self, episode=0):
         """Save policy's actor and critic networks."""
+        # Re-create the save directory if it is missing (e.g. evicted mid-run on a
+        # networked filesystem) so a long training run can't crash at save time.
+        os.makedirs(self.save_dir, exist_ok=True)
         policy_actor_adversary = self.trainer.policy.actor_adversary
         torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
         policy_actor_good = self.trainer.policy.actor_good

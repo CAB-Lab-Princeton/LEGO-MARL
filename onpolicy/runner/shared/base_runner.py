@@ -186,23 +186,23 @@ class Runner(object):
 
     def save(self, episode=0):
         """Save policy's actor and critic networks."""
-        if self.algorithm_name == "mat" or self.algorithm_name == "mat_dec":
-            self.policy.save(self.save_dir, episode)
+        # Re-create the save directory if it is missing (e.g. evicted mid-run on a
+        # networked filesystem) so a long training run can't crash at save time.
+        os.makedirs(self.save_dir, exist_ok=True)
+        if self.all_args.scenario_name == 'simple_tag':
+            policy_actor_good = self.trainer.policy.actor_good
+            torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
+            policy_actor_adversary = self.trainer.policy.actor_adversary
+            torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
+            policy_critic_good = self.trainer.policy.critic_good
+            torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
+            policy_critic_adversary = self.trainer.policy.critic_adversary
+            torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
         else:
-            if self.all_args.scenario_name == 'simple_tag':
-                policy_actor_good = self.trainer.policy.actor_good
-                torch.save(policy_actor_good.state_dict(), str(self.save_dir) + "/actor_good.pt")
-                policy_actor_adversary = self.trainer.policy.actor_adversary
-                torch.save(policy_actor_adversary.state_dict(), str(self.save_dir) + "/actor_adversary.pt")
-                policy_critic_good = self.trainer.policy.critic_good
-                torch.save(policy_critic_good.state_dict(), str(self.save_dir) + "/critic_good.pt")
-                policy_critic_adversary = self.trainer.policy.critic_adversary
-                torch.save(policy_critic_adversary.state_dict(), str(self.save_dir) + "/critic_adversary.pt")
-            else:
-                policy_actor = self.trainer.policy.actor
-                torch.save(policy_actor.state_dict(), str(self.save_dir) + "/actor.pt")
-                policy_critic = self.trainer.policy.critic
-                torch.save(policy_critic.state_dict(), str(self.save_dir) + "/critic.pt")
+            policy_actor = self.trainer.policy.actor
+            torch.save(policy_actor.state_dict(), str(self.save_dir) + "/actor.pt")
+            policy_critic = self.trainer.policy.critic
+            torch.save(policy_critic.state_dict(), str(self.save_dir) + "/critic.pt")
 
     def restore(self, model_dir):
         """Restore policy's networks from a saved model."""
