@@ -86,7 +86,7 @@ def main(args):
         device = torch.device("cpu")
         torch.set_num_threads(all_args.n_training_threads)
 
-    run_dir = Path(__file__).resolve().parents[3] / "results" / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / (all_args.experiment_name + "_" + cross_mode)
+    run_dir = Path(__file__).resolve().parents[3] / "results" / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / cross_mode
     trail_name = run_dir / all_args.model_dir
     assert trail_name.exists(), f"{trail_name} doesn't exist."
 

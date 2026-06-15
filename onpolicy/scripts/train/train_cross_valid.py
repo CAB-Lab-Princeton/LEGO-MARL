@@ -107,7 +107,7 @@ def main(args):
         torch.set_num_threads(all_args.n_training_threads)
 
     # run dir
-    run_dir = Path(__file__).resolve().parents[3] / "results" / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / (all_args.experiment_name + "_" + cross_mode)
+    run_dir = Path(__file__).resolve().parents[3] / "results" / all_args.env_name / all_args.scenario_name / all_args.algorithm_name / cross_mode
     if not run_dir.exists():
         os.makedirs(str(run_dir))
 

@@ -106,7 +106,7 @@ python ./onpolicy/scripts/train/train_mpe.py \
 ```
 
 Models and TensorBoard logs are written under
-`results/MPE/<scenario>/<algorithm>/<experiment_name>/run<k>/` at the repo root. Each example
+`results/MPE/<scenario>/<algorithm>/run<k>/` at the repo root. Each example
 training script (`train_spread.sh`, `train_tag.sh`, `cross_valid_tag.sh`) also generates a reward
 curve automatically when training finishes — see [Reward curves](#reward-curves).
 
@@ -152,14 +152,14 @@ subfolder.
 Each example training script automatically calls
 [`onpolicy/scripts/plot_rewards.py`](onpolicy/scripts/plot_rewards.py) when training finishes, and
 saves the reward curve **into the same results folder** as the run
-(`results/MPE/<scenario>/<algorithm>/<experiment_name>/average_episode_rewards_curve.png`). If
+(`results/MPE/<scenario>/<algorithm>/average_episode_rewards_curve.png`). If
 several seeds/runs share that experiment folder, the curve shows their mean ± std.
 
 You can also run it manually on any results folder:
 
 ```bash
 python ./onpolicy/scripts/plot_rewards.py \
-    --result_dir results/MPE/simple_tag/lego-mappo/trajectory \
+    --result_dir results/MPE/simple_tag/lego-mappo \
     --tag average_episode_rewards        # any logged scalar; this is the default
 ```
 

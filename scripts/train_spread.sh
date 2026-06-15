@@ -30,4 +30,4 @@ CUDA_VISIBLE_DEVICES=0 python "$ROOT/onpolicy/scripts/train/train_mpe.py" \
 
 # Generate the reward curve (mean +/- std over runs) into the results folder.
 python "$ROOT/onpolicy/scripts/plot_rewards.py" \
-    --result_dir "$ROOT/results/MPE/simple_spread/lego-mappo/spread"
+    --result_dir "$ROOT/results/MPE/simple_spread/lego-mappo"
