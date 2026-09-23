@@ -1,4 +1,4 @@
-# LEGO-MARL
+# Official repository for **LEGO** (IROS 2026): *Local-Canonicalization Equivariant Graph Neural Networks for Sample-Efficient and Generalizable Swarm Robot Control*.
 
 LEGO-MAPPO — a **graph-neural-network MAPPO** for multi-agent reinforcement learning on the
 [Multi-Agent Particle Environments (MPE)](https://github.com/openai/multiagent-particle-envs).
@@ -205,3 +205,12 @@ Built on the [on-policy (MAPPO)](https://github.com/marlbenchmark/on-policy) fra
 ## License
 
 Released under the MIT License — see [LICENSE](LICENSE).
+
+## Cite this work
+```bibtex
+@article{wang2025lego,
+  title   = {Local-Canonicalization Equivariant Graph Neural Networks for Sample-Efficient and Generalizable Swarm Robot Control},
+  author  = {Wang, Keqin and Zhong, Tao and Chang, David and Allen-Blanchette, Christine},
+  journal = {arXiv preprint arXiv:2509.14431},
+  year    = {2025}
+}
